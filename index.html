@@ -1,0 +1,2371 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCP: Architect &amp; Management — Alpha 1.5</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#777b7e;font-family:Arial}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;top:10px;left:10px;padding:12px 15px;color:white;background:#171a1ddd;border:1px solid #555;border-radius:5px;font-size:14px;line-height:1.7;pointer-events:none}
+#buildPanel{position:fixed;left:10px;top:190px;width:230px;padding:10px;background:linear-gradient(160deg,#20282ced,#14191ded);border:1px solid #68747a;border-radius:9px;color:white;max-height:calc(100vh - 205px);overflow-y:auto;box-shadow:0 8px 28px #0006}#buildPanel>button{width:calc(50% - 8px);display:inline-block;vertical-align:top;min-height:38px;padding:7px 8px;font-size:12px;text-align:center;border-radius:6px;background:#30393e}#buildPanel>button.active{background:#245d3c;border-color:#62c986}#buildPanel>div[id$="Options"]{padding:7px;margin-top:8px;border-top:1px solid #566168}#buildPanel>div[id$="Options"] button{font-size:12px;padding:8px}
+button{width:100%;padding:9px;margin:3px 0;border:1px solid #666;border-radius:4px;background:#393f42;color:white;font-size:14px;cursor:pointer;text-align:left}
+button:hover{background:#50585c}
+button.active{background:#28683d;border-color:#55dc78}
+#buildOptions,#roomOptions,#personnelOptions,#objectOptions,#itemsOptions,#testsOptions{display:none;margin-top:8px}
+#buildStatus{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);padding:8px 14px;background:#171a1ddd;color:white;border-radius:5px;font-size:14px;display:none;pointer-events:none}
+#objectStatus{position:fixed;top:10px;right:10px;padding:10px 14px;background:#171a1ddd;color:white;border:1px solid #555;border-radius:5px;font-size:13px;line-height:1.6;display:none;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+ <b>SCP: ARCHITECT &amp; MANAGEMENT — ALPHA 1.5</b><br>
+ WASD / ЦФЫВ — камера<br>
+ ЛКМ — выбрать сотрудника<br>
+ ПКМ — приказ / разговор / стройка / создать персонал<br>
+ Колёсико — масштаб
+</div>
+
+<div id="buildPanel">
+ <button id="buildToggle">Строительство</button>
+ <button id="roomsToggle">Комнаты</button>
+ <button id="personnelToggle">Персонал</button>
+ <button id="objectsToggle">Объекты</button>
+ <button id="emergencyToggle">Экстренные службы</button>
+ <button id="itemsToggle">Предметы</button>
+ <button id="testsToggle">Тесты</button>
+
+ <div id="personnelOptions">
+  <button id="scientistTool" class="active">Учёный</button>
+  <button id="guardTool">Охранник</button>
+  <div style="font-size:12px;color:#bbb;margin-top:7px;line-height:1.5">Выбери сотрудника, затем ПКМ в любом месте карты — он появится там.</div>
+ </div>
+
+ <div id="itemsOptions">
+  <button data-item="shower">Душ</button>
+  <button data-item="drain">Слив</button>
+  <button data-item="bed">Кровать</button>
+  <div style="font-size:12px;color:#bbb">Оборудование кухни</div>
+  <button data-item="stove">Плита</button>
+  <button data-item="fridge">Холодильник</button>
+  <button data-item="board">Нарезочная доска</button>
+  <div style="font-size:12px;color:#bbb">Выбери предмет и нажми ПКМ на карте.</div>
+ </div>
+ <div id="testsOptions">
+  <div id="testList"></div>
+ </div>
+
+ <div id="objectOptions">
+  <button id="scp049Request">Запросить SCP-049</button>
+  <div style="font-size:12px;color:#bbb;margin-top:7px;line-height:1.5">
+   Для доставки нужна камера содержания и минимум два охранника.
+  </div>
+ </div>
+
+ <div id="roomOptions">
+  <button id="labTool" class="active">Лаборатория</button>
+  <button id="armoryTool">Оружейная</button>
+  <button id="containmentTool">Камера содержания</button>
+  <button id="cameraTool">Камера D-класса</button>
+  <button id="kitchenTool">Кухня</button>
+  <div style="font-size:12px;color:#bbb;margin-top:7px;line-height:1.5">
+   Комната «Доставка» уже есть в начале игры.<br>ЛКМ — выделить область (минимум 3×3)<br>
+   ПКМ — создать комнату<br>
+   Камера содержания должна быть закрыта стенами и иметь минимум одну дверь. Дверей может быть несколько.
+  </div>
+ </div>
+
+ <div id="buildOptions">
+  <button id="wallTool" class="active">▰ Стена — 10 сек.</button>
+  <button id="whiteWallTool">▰ Белая стена — 10 сек.</button>
+  <button id="doorTool">▣ Дверь — 3 сек.</button>
+  <button id="bigDoorTool">▣ Большая дверь (2 клетки) — 5 сек.</button>
+  <div style="font-size:12px;color:#bbb;margin-top:7px;line-height:1.5">
+   ЛКМ — выбрать клетки<br>
+   ПКМ — подтвердить<br>
+   R / К — повернуть дверь
+  </div>
+ </div>
+</div>
+
+<div id="buildStatus"></div>
+<div id="objectStatus"></div>
+<div id="contextMenu" style="display:none;position:fixed;z-index:20;min-width:190px;padding:8px;background:#202426f5;border:1px solid #788187;border-radius:6px;color:white"></div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let W=innerWidth,H=innerHeight;
+let dpr=Math.min(devicePixelRatio||1,2);
+
+function resize(){
+ W=innerWidth;H=innerHeight;
+ canvas.width=W*dpr;
+ canvas.height=H*dpr;
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+addEventListener("resize",resize);
+resize();
+
+const world={w:3600,h:2600};
+const grid=32;
+let camX=1800,camY=1300,zoom=1;
+const keys=new Set();
+
+const walls=[];
+const doors=[];
+const rooms=[
+ // Стартовая комната доставки расположена немного в стороне от основного комплекса.
+ {type:"delivery",x1:66,y1:36,x2:72,y2:42}
+];
+
+const scientists=[];
+const scientistNames=["Иванов","Петрова","Смирнов","Кузнецова","Орлов","Соколова"];
+
+for(let i=0;i<scientistNames.length;i++){
+ const a=i/scientistNames.length*Math.PI*2;
+ scientists.push({
+  id:i,name:scientistNames[i],hp:40,maxHp:40,
+  x:1800+Math.cos(a)*100,y:1300+Math.sin(a)*90,
+  path:[],pathIndex:0,moving:false,targetX:0,targetY:0,manualCommand:false,
+  wait:1+i*.35,selected:false,alive:true
+ });
+}
+
+let talkTarget=null;
+let conversation=null;
+let selectedActor=null;
+
+const smallTalk=[
+ ["Сегодня кофе опять закончился.","В автомате на этаже ещё есть."],
+ ["Ты уже заполнил отчёт?","Почти. Осталась последняя страница."],
+ ["В лаборатории прохладно.","Я попрошу проверить кондиционер."],
+ ["Слышал, столовую обновили?","Да, теперь там новые столы."],
+ ["Как прошла смена?","Спокойно, пока что."],
+ ["Надо не забыть забрать посылку.","После работы успеешь."]
+];
+
+const labActivities=[
+ "*Химичит*","*Заполняет бланк*","*Пьёт кофе*","*Думает о своём*",
+ "*Изучает образцы*","*Проверяет результаты*","*Записывает наблюдения*",
+ "*Работает с оборудованием*"
+];
+
+const armoryActivities=[
+ "*Чистит оружие*","*Проверяет снаряжение*","*Заполняет журнал*",
+ "*Пьёт кофе*","*Думает о своём*","*Проверяет боезапас*"
+];
+
+function updateRoomActivity(actor,dt,isGuard){
+ const assignedRoom=roomForActor(actor);
+ if(!assignedRoom||!pointInsideRoom(actor.x,actor.y,assignedRoom)){
+  actor.roomActivity=null;
+  if(actor.manualCommand&&actor.roomRoutine&&actor.roomRoutine.phase==="inside"){
+   actor.roomRoutine.phase="outside";
+   actor.roomRoutine.timer=35+Math.random()*55;
+  }
+  return;
+ }
+ if(!actor.roomRoutine||actor.roomRoutine.phase!=="inside"){
+  actor.roomActivity=null;
+  return;
+ }
+ if(!actor.roomActivity){
+  const pool=isGuard?armoryActivities:labActivities;
+  actor.roomActivity={text:pool[Math.floor(Math.random()*pool.length)],timer:5+Math.random()*5};
+ }
+ actor.roomActivity.timer-=dt;
+ if(actor.roomActivity.timer<=0){
+  const pool=isGuard?armoryActivities:labActivities;
+  let next=pool[Math.floor(Math.random()*pool.length)];
+  if(pool.length>1&&next===actor.roomActivity.text){
+   next=pool[(pool.indexOf(next)+1)%pool.length];
+  }
+  actor.roomActivity.text=next;
+  actor.roomActivity.timer=7+Math.random()*8;
+ }
+}
+
+const guard={
+ x:1800,y:1300,targetX:1800,targetY:1300,
+ selected:false,moving:false,path:[],pathIndex:0,
+ manualCommand:false,facing:0,role:"guard",alive:true,hp:60,maxHp:60
+};
+
+const extraGuards=[];
+let nextStaffId=100;
+let personnelMode=false;
+let personnelType="scientist";
+
+let buildMode=false;
+let roomMode=false;
+let objectMode=false;
+let itemsMode=false;
+let testsMode=false;
+let itemType="bed";
+const placedItems=[];
+const dClass=[];
+let dClassVehicle=null;
+let dClassOrderInProgress=false;
+const testRuns=[];
+let chefs=[];
+let kitchenFoodTimer=0;
+let emergencyMode=false;
+let roomType="lab";
+let buildType="wall";
+let doorRotation=0;
+let selecting=false;
+let selectionStart=null;
+let selectionEnd=null;
+let pendingCells=[];
+
+const constructions=[];
+const BUILD_TIME={wall:10,whiteWall:10,door:3,bigDoor:5};
+
+const buildToggle=document.getElementById("buildToggle");
+const roomsToggle=document.getElementById("roomsToggle");
+const personnelToggle=document.getElementById("personnelToggle");
+const objectsToggle=document.getElementById("objectsToggle");
+const emergencyToggle=document.getElementById("emergencyToggle");
+const contextMenu=document.getElementById("contextMenu");
+
+const personnelOptions=document.getElementById("personnelOptions");
+const objectOptions=document.getElementById("objectOptions");
+const itemsOptions=document.getElementById("itemsOptions");
+const testsOptions=document.getElementById("testsOptions");
+const itemsToggle=document.getElementById("itemsToggle");
+const testsToggle=document.getElementById("testsToggle");
+const testList=document.getElementById("testList");
+const cameraTool=document.getElementById("cameraTool");
+const kitchenTool=document.getElementById("kitchenTool");
+const scientistTool=document.getElementById("scientistTool");
+const guardTool=document.getElementById("guardTool");
+
+const roomOptions=document.getElementById("roomOptions");
+const labTool=document.getElementById("labTool");
+const armoryTool=document.getElementById("armoryTool");
+const containmentTool=document.getElementById("containmentTool");
+
+const buildOptions=document.getElementById("buildOptions");
+const wallTool=document.getElementById("wallTool");
+const doorTool=document.getElementById("doorTool");
+const whiteWallTool=document.getElementById("whiteWallTool");
+const bigDoorTool=document.getElementById("bigDoorTool");
+const buildStatus=document.getElementById("buildStatus");
+const objectStatus=document.getElementById("objectStatus");
+
+function closeAllModes(){
+ buildMode=false;roomMode=false;personnelMode=false;objectMode=false;emergencyMode=false;itemsMode=false;testsMode=false;
+ buildOptions.style.display="none";
+ roomOptions.style.display="none";
+ personnelOptions.style.display="none";
+ objectOptions.style.display="none";
+ itemsOptions.style.display="none";testsOptions.style.display="none";
+ buildToggle.classList.remove("active");
+ roomsToggle.classList.remove("active");
+ personnelToggle.classList.remove("active");
+ objectsToggle.classList.remove("active");
+ emergencyToggle.classList.remove("active");
+ itemsToggle.classList.remove("active");testsToggle.classList.remove("active");
+ selecting=false;selectionStart=null;selectionEnd=null;pendingCells=[];
+}
+
+buildToggle.onclick=()=>{
+ const next=!buildMode;
+ closeAllModes();
+ buildMode=next;
+ buildOptions.style.display=buildMode?"block":"none";
+ buildToggle.classList.toggle("active",buildMode);
+};
+
+function selectBuildTool(type,button){
+ buildType=type;
+ [wallTool,whiteWallTool,doorTool,bigDoorTool].forEach(b=>b.classList.toggle("active",b===button));
+ pendingCells=[];
+}
+wallTool.onclick=()=>selectBuildTool("wall",wallTool);
+whiteWallTool.onclick=()=>selectBuildTool("whiteWall",whiteWallTool);
+doorTool.onclick=()=>selectBuildTool("door",doorTool);
+bigDoorTool.onclick=()=>selectBuildTool("bigDoor",bigDoorTool);
+
+roomsToggle.onclick=()=>{
+ const next=!roomMode;
+ closeAllModes();
+ roomMode=next;
+ roomOptions.style.display=roomMode?"block":"none";
+ roomsToggle.classList.toggle("active",roomMode);
+};
+
+personnelToggle.onclick=()=>{
+ const next=!personnelMode;
+ closeAllModes();
+ personnelMode=next;
+ personnelOptions.style.display=personnelMode?"block":"none";
+ personnelToggle.classList.toggle("active",personnelMode);
+};
+
+emergencyToggle.onclick=()=>{
+ const next=!emergencyMode;
+ closeAllModes();
+ emergencyMode=next;
+ emergencyToggle.classList.toggle("active",emergencyMode);
+ if(emergencyMode)showObjectMessage("Экстренные службы: кнопка вызова ГБР доступна в этой вкладке.");
+};
+
+objectsToggle.onclick=()=>{
+ const next=!objectMode;
+ closeAllModes();
+ objectMode=next;
+ objectOptions.style.display=objectMode?"block":"none";
+ objectsToggle.classList.toggle("active",objectMode);
+};
+itemsToggle.onclick=()=>{const next=!itemsMode;closeAllModes();itemsMode=next;itemsOptions.style.display=itemsMode?"block":"none";itemsToggle.classList.toggle("active",itemsMode);};
+testsToggle.onclick=()=>{const next=!testsMode;closeAllModes();testsMode=next;testsOptions.style.display=testsMode?"block":"none";testsToggle.classList.toggle("active",testsMode);refreshTestList();};
+itemsOptions.querySelectorAll("button[data-item]").forEach(b=>b.onclick=()=>{itemType=b.dataset.item;itemsOptions.querySelectorAll("button[data-item]").forEach(x=>x.classList.toggle("active",x===b));showObjectMessage("Выбран предмет: "+b.textContent+". ПКМ — разместить.");});
+
+scientistTool.onclick=()=>{
+ personnelType="scientist";
+ scientistTool.classList.add("active");
+ guardTool.classList.remove("active");
+};
+
+guardTool.onclick=()=>{
+ personnelType="guard";
+ guardTool.classList.add("active");
+ scientistTool.classList.remove("active");
+};
+
+function createStaffAt(x,y,type){
+ const base={
+  id:nextStaffId++,x,y,targetX:x,targetY:y,selected:false,moving:false,
+  path:[],pathIndex:0,manualCommand:false,wait:2+Math.random()*3,
+  roomRoutine:null,roomActivity:null,facing:0,role:type,alive:true,hp:type==="guard"?60:40,maxHp:type==="guard"?60:40
+ };
+ if(type==="guard"){extraGuards.push(base);return base;}
+ base.name=scientistNames[Math.floor(Math.random()*scientistNames.length)];
+ scientists.push(base);
+ return base;
+}
+
+labTool.onclick=()=>{
+ roomType="lab";
+ labTool.classList.add("active");
+ armoryTool.classList.remove("active");
+ containmentTool.classList.remove("active");
+};
+
+armoryTool.onclick=()=>{
+ roomType="armory";
+ armoryTool.classList.add("active");
+ labTool.classList.remove("active");
+ containmentTool.classList.remove("active");
+};
+
+containmentTool.onclick=()=>{
+ roomType="containment";
+ [labTool,armoryTool,containmentTool,cameraTool,kitchenTool].forEach(b=>b.classList.toggle("active",b===containmentTool));
+};
+cameraTool.onclick=()=>{roomType="camera";[labTool,armoryTool,containmentTool,cameraTool,kitchenTool].forEach(b=>b.classList.toggle("active",b===cameraTool));};
+kitchenTool.onclick=()=>{roomType="kitchen";[labTool,armoryTool,containmentTool,cameraTool,kitchenTool].forEach(b=>b.classList.toggle("active",b===kitchenTool));};
+
+function doorCoversCell(d,x,y){
+ if(d.x===x&&d.y===y)return true;
+ return d.type==="bigDoor"&&(d.rotation===0?x===d.x+1&&y===d.y:x===d.x&&y===d.y+1);
+}
+function doorAtCell(x,y){return doors.find(d=>doorCoversCell(d,x,y));}
+
+function wallAtCell(x,y){
+ const cx=x*grid+grid/2,cy=y*grid+grid/2;
+ return walls.some(w=>cx>=w.x&&cx<w.x+w.w&&cy>=w.y&&cy<w.y+w.h);
+}
+
+function isContainmentEnclosed(x1,y1,x2,y2){
+ let doorCount=0;
+ for(let x=x1;x<=x2;x++){
+  if(doors.some(d=>doorCoversCell(d,x,y1)))doorCount++;
+  if(doors.some(d=>doorCoversCell(d,x,y2)))doorCount++;
+  if(!wallAtCell(x,y1)&&!doors.some(d=>doorCoversCell(d,x,y1)))return false;
+  if(!wallAtCell(x,y2)&&!doors.some(d=>doorCoversCell(d,x,y2)))return false;
+ }
+ for(let y=y1+1;y<y2;y++){
+  if(doors.some(d=>doorCoversCell(d,x1,y)))doorCount++;
+  if(doors.some(d=>doorCoversCell(d,x2,y)))doorCount++;
+  if(!wallAtCell(x1,y)&&!doors.some(d=>doorCoversCell(d,x1,y)))return false;
+  if(!wallAtCell(x2,y)&&!doors.some(d=>doorCoversCell(d,x2,y)))return false;
+ }
+ return doorCount>=1;
+}
+
+function confirmRoom(){
+ if(!selectionStart||!selectionEnd)return;
+ const minX=Math.min(selectionStart.x,selectionEnd.x);
+ const maxX=Math.max(selectionStart.x,selectionEnd.x);
+ const minY=Math.min(selectionStart.y,selectionEnd.y);
+ const maxY=Math.max(selectionStart.y,selectionEnd.y);
+ if(maxX-minX+1<3||maxY-minY+1<3)return;
+ if(rooms.some(r=>!(maxX<r.x1||minX>r.x2||maxY<r.y1||minY>r.y2)))return;
+
+ if(roomType==="containment"&&!isContainmentEnclosed(minX,minY,maxX,maxY)){
+  objectStatus.style.display="block";
+  objectStatus.textContent="Камера не закрыта: нужны стены по периметру и хотя бы одна дверь.";
+  setTimeout(()=>{objectStatus.style.display="none";},3500);
+  return;
+ }
+
+ rooms.push({type:roomType,x1:minX,y1:minY,x2:maxX,y2:maxY,...(roomType==="camera"?{_id:"cam_"+Math.random().toString(36).slice(2)}:{})});
+ selectionStart=null;selectionEnd=null;pendingCells=[];selecting=false;
+}
+
+function roomForActor(actor){
+ return rooms.find(r=>actor.role==="guard"?r.type==="armory":r.type==="lab")||null;
+}
+
+function pointInsideRoom(x,y,r){
+ return x>=r.x1*grid+14&&x<=(r.x2+1)*grid-14&&
+        y>=r.y1*grid+14&&y<=(r.y2+1)*grid-14;
+}
+
+function randomRoomPoint(r){
+ return {
+  x:(r.x1+1+Math.random()*Math.max(0,r.x2-r.x1-1))*grid+grid/2,
+  y:(r.y1+1+Math.random()*Math.max(0,r.y2-r.y1-1))*grid+grid/2
+ };
+}
+
+function sendActorTo(actor,x,y){
+ const path=findPath(actor.x,actor.y,x,y);
+ if(path.length>1){
+  actor.targetX=x;actor.targetY=y;
+  actor.path=path;actor.pathIndex=1;
+  actor.moving=true;actor.manualCommand=false;
+  return true;
+ }
+ return false;
+}
+
+function updateRoomRoutine(actor,dt,isGuard=false){
+ if(actor.testAssignment||actor.foodDelivery||actor.escortFor)return;
+ const room=roomForActor(actor);
+ if(!room){actor.roomActivity=null;return;}
+ if(!actor.roomRoutine)actor.roomRoutine={phase:"outside",timer:5+Math.random()*8};
+ const st=actor.roomRoutine;
+
+ if(st.phase==="outside"){
+  actor.roomActivity=null;
+  st.timer-=dt;
+  if(st.timer<=0&&!actor.moving){
+   const q=randomRoomPoint(room);
+   if(sendActorTo(actor,q.x,q.y))st.phase="entering";
+   else st.timer=20;
+  }
+ }else if(st.phase==="entering"){
+  actor.roomActivity=null;
+  if(!actor.moving){st.phase="inside";st.timer=120+Math.random()*180;}
+ }else if(st.phase==="inside"){
+  updateRoomActivity(actor,dt,isGuard);
+  st.timer-=dt;
+  if(st.timer<=0&&!actor.moving){
+   const q={
+    x:Math.max(24,Math.min(world.w-24,room.x1*grid-45)),
+    y:(room.y1+Math.random()*(room.y2-room.y1+1))*grid+grid/2
+   };
+   if(sendActorTo(actor,q.x,q.y))st.phase="leaving";
+   else st.timer=15;
+  }
+ }else if(st.phase==="leaving"){
+  actor.roomActivity=null;
+  if(!actor.moving){st.phase="outside";st.timer=35+Math.random()*55;}
+ }
+}
+
+function screenToWorld(sx,sy){
+ const r=canvas.getBoundingClientRect();
+ const lx=(sx-r.left)*W/r.width;
+ const ly=(sy-r.top)*H/r.height;
+ return {
+  x:(lx-W/2)/zoom+camX+world.w/2,
+  y:(ly-H/2)/zoom+camY+world.h/2
+ };
+}
+
+function cellAt(p){
+ return {x:Math.floor(p.x/grid),y:Math.floor(p.y/grid)};
+}
+
+function cellKey(x,y){return x+","+y;}
+
+function cellOccupied(x,y){
+ const px=x*grid,py=y*grid;
+ const cx=px+grid/2,cy=py+grid/2;
+ if(walls.some(w=>cx>=w.x&&cx<w.x+w.w&&cy>=w.y&&cy<w.y+w.h))return true;
+ if(doorAtCell(x,y))return true;
+ if(constructions.some(c=>c.x===x&&c.y===y||c.type==="bigDoor"&&(c.rotation===0?x===c.x+1&&y===c.y:x===c.x&&y===c.y+1)))return true;
+ return false;
+}
+
+function blocked(cx,cy){
+ const px=cx*grid+grid/2;
+ const py=cy*grid+grid/2;
+ if(walls.some(w=>px>=w.x-12&&px<=w.x+w.w+12&&py>=w.y-12&&py<=w.y+w.h+12))return true;
+ if(constructions.some(c=>c.type==="wall"&&c.x===cx&&c.y===cy))return true;
+ return false;
+}
+
+// A* поиск пути.
+function findPath(sx,sy,ex,ey){
+ const cols=Math.floor(world.w/grid);
+ const rows=Math.floor(world.h/grid);
+ const inside=(x,y)=>x>=0&&y>=0&&x<cols&&y<rows;
+ const start={
+  x:Math.max(0,Math.min(cols-1,Math.floor(sx/grid))),
+  y:Math.max(0,Math.min(rows-1,Math.floor(sy/grid)))
+ };
+ const requested={
+  x:Math.max(0,Math.min(cols-1,Math.floor(ex/grid))),
+  y:Math.max(0,Math.min(rows-1,Math.floor(ey/grid)))
+ };
+ let end=requested;
+
+ if(blocked(end.x,end.y)){
+  let best=null,bestDist=Infinity;
+  for(let radius=1;radius<=10&&!best;radius++){
+   for(let y=requested.y-radius;y<=requested.y+radius;y++){
+    for(let x=requested.x-radius;x<=requested.x+radius;x++){
+     if(!inside(x,y)||blocked(x,y))continue;
+     const d=Math.hypot(x-requested.x,y-requested.y);
+     if(d<bestDist){bestDist=d;best={x,y};}
+    }
+   }
+  }
+  if(!best)return [];
+  end=best;
+ }
+
+ const id=(x,y)=>y*cols+x;
+ const startId=id(start.x,start.y);
+ const endId=id(end.x,end.y);
+ const total=cols*rows;
+ const gScore=new Float64Array(total);
+ gScore.fill(Infinity);
+ const cameFrom=new Int32Array(total);
+ cameFrom.fill(-1);
+ const closed=new Uint8Array(total);
+ const heap=[];
+
+ function heapPush(node){
+  let i=heap.length;heap.push(node);
+  while(i>0){
+   const p=(i-1)>>1;
+   if(heap[p].f<=node.f)break;
+   heap[i]=heap[p];i=p;
+  }
+  heap[i]=node;
+ }
+
+ function heapPop(){
+  const first=heap[0],last=heap.pop();
+  if(heap.length){
+   let i=0;
+   while(true){
+    let child=i*2+1;
+    if(child>=heap.length)break;
+    if(child+1<heap.length&&heap[child+1].f<heap[child].f)child++;
+    if(heap[child].f>=last.f)break;
+    heap[i]=heap[child];i=child;
+   }
+   heap[i]=last;
+  }
+  return first;
+ }
+
+ const dirs=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],
+             [1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
+
+ gScore[startId]=0;
+ heapPush({id:startId,x:start.x,y:start.y,g:0,f:Math.hypot(end.x-start.x,end.y-start.y)});
+ let found=false;
+
+ while(heap.length){
+  const cur=heapPop();
+  if(closed[cur.id]||cur.g!==gScore[cur.id])continue;
+  if(cur.id===endId){found=true;break;}
+  closed[cur.id]=1;
+
+  for(const [dx,dy,cost] of dirs){
+   const nx=cur.x+dx,ny=cur.y+dy;
+   if(!inside(nx,ny)||blocked(nx,ny))continue;
+   if(dx&&dy&&(blocked(cur.x+dx,cur.y)||blocked(cur.x,cur.y+dy)))continue;
+   const nextId=id(nx,ny);
+   if(closed[nextId])continue;
+   const ng=cur.g+cost;
+   if(ng>=gScore[nextId])continue;
+   gScore[nextId]=ng;
+   cameFrom[nextId]=cur.id;
+   const h=Math.hypot(end.x-nx,end.y-ny);
+   heapPush({id:nextId,x:nx,y:ny,g:ng,f:ng+h});
+  }
+ }
+
+ if(!found)return [];
+ const route=[];
+ let current=endId;
+ while(current!==-1){
+  const x=current%cols,y=Math.floor(current/cols);
+  route.push({x:x*grid+grid/2,y:y*grid+grid/2});
+  if(current===startId)break;
+  current=cameFrom[current];
+ }
+ if(!route.length||current===-1)return [];
+ route.reverse();
+ route[0]={x:sx,y:sy};
+ if(end.x===requested.x&&end.y===requested.y&&
+    !segmentBlocked(route[route.length-1].x,route[route.length-1].y,ex,ey)){
+  route.push({x:ex,y:ey});
+ }
+ return route;
+}
+function doorOnSegment(x1,y1,x2,y2){
+ const steps=Math.max(1,Math.ceil(Math.hypot(x2-x1,y2-y1)/4));
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,x=x1+(x2-x1)*t,y=y1+(y2-y1)*t;
+  const door=doors.find(d=>
+   !d.broken&&d.open<.85&&
+   x+12>(d.x+(d.type==="bigDoor"&&d.rotation===0?0:.5))*grid&&x-12<(d.x+(d.type==="bigDoor"&&d.rotation===0?2:1.5))*grid&&
+   y+12>(d.y+(d.type==="bigDoor"&&d.rotation===1?0:.5))*grid&&y-12<(d.y+(d.type==="bigDoor"&&d.rotation===1?2:1.5))*grid
+  );
+  if(door)return door;
+ }
+ return null;
+}
+
+function segmentBlocked(x1,y1,x2,y2){
+ const steps=Math.ceil(Math.hypot(x2-x1,y2-y1)/5);
+ for(let i=0;i<=steps;i++){
+  const t=i/Math.max(1,steps);
+  const x=x1+(x2-x1)*t,y=y1+(y2-y1)*t,r=12;
+  if(walls.some(w=>x+r>w.x&&x-r<w.x+w.w&&y+r>w.y&&y-r<w.y+w.h))return true;
+ }
+ return false;
+}
+
+function makeSelection(a,b){
+ const minX=Math.min(a.x,b.x),maxX=Math.max(a.x,b.x);
+ const minY=Math.min(a.y,b.y),maxY=Math.max(a.y,b.y);
+ const cells=[];
+ if(buildType==="door"||buildType==="bigDoor"){
+  cells.push({x:a.x,y:a.y});
+  if(buildType==="bigDoor")cells.push({x:a.x+(doorRotation===0?1:0),y:a.y+(doorRotation===0?0:1)});
+ }else{
+  for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++)cells.push({x,y});
+ }
+ return cells.filter(c=>
+  c.x>=0&&c.y>=0&&c.x<world.w/grid&&c.y<world.h/grid&&
+  !cellOccupied(c.x,c.y)
+ );
+}
+
+function confirmConstruction(){
+ if(!pendingCells.length)return;
+ if(buildType==="bigDoor"){
+  const a=pendingCells[0];
+  constructions.push({x:a.x,y:a.y,type:buildType,rotation:doorRotation,progress:0,duration:BUILD_TIME[buildType]});
+ }else for(const cell of pendingCells){
+  constructions.push({x:cell.x,y:cell.y,type:buildType,rotation:doorRotation,progress:0,duration:BUILD_TIME[buildType]});
+ }
+ pendingCells=[];selectionStart=null;selectionEnd=null;selecting=false;
+}
+
+function updateConstructions(dt){
+ for(let i=constructions.length-1;i>=0;i--){
+  const c=constructions[i];
+  c.progress+=dt;
+  if(c.progress>=c.duration){
+   if(c.type==="wall"||c.type==="whiteWall"){
+    walls.push({x:c.x*grid,y:c.y*grid,w:grid,h:grid,built:true,white:c.type==="whiteWall"});
+   }else{
+    doors.push({x:c.x,y:c.y,type:c.type,rotation:c.rotation,open:0,opening:false,hp:c.type==="bigDoor"?460:300,maxHp:c.type==="bigDoor"?460:300,mode:"normal"});
+   }
+   constructions.splice(i,1);
+  }
+ }
+ if(constructions.length){
+  const remaining=Math.max(0,Math.min(...constructions.map(c=>c.duration-c.progress)));
+  const wallCount=constructions.filter(c=>c.type==="wall").length;
+  const doorCount=constructions.filter(c=>c.type==="door").length;
+  const parts=[];
+  if(wallCount)parts.push("блоков стены: "+wallCount);
+  if(doorCount)parts.push("дверей: "+doorCount);
+  buildStatus.style.display="block";
+  buildStatus.textContent="Строительство ("+parts.join(", ")+"): "+remaining.toFixed(1)+" сек.";
+ }else buildStatus.style.display="none";
+}
+
+// ---------------- SCP-049 ----------------
+
+const scp049={
+ x:0,y:0,hp:500,maxHp:500,
+ state:"not_requested",
+ path:[],pathIndex:0,moving:false,
+ target:null,targetSearch:0,attackTimer:0,
+ conversionTimer:0,victim:null,
+ fireTimer:0,escortTimer:0,
+ message:""
+};
+
+let helicopter=null;
+let escortGuards=[];
+const guardBullets=[];
+const zombies=[];
+const zombieCorpses=[];
+
+function allGuards(){
+ return [guard,...extraGuards].filter(g=>g.alive!==false);
+}
+
+function containmentRoom(){
+ return rooms.find(r=>r.type==="containment")||null;
+}
+
+function roomCenter(r){
+ return {
+  x:(r.x1+r.x2+1)*grid/2,
+  y:(r.y1+r.y2+1)*grid/2
+ };
+}
+
+function showObjectMessage(text){
+ objectStatus.textContent=text;
+ objectStatus.style.display="block";
+}
+
+function requestSCP049(){
+ const chamber=containmentRoom();
+ if(!chamber){
+  showObjectMessage("Сначала построй закрытую камеру содержания.");
+  return;
+ }
+ if(allGuards().length<2){
+  showObjectMessage("Для доставки нужны минимум два охранника.");
+  return;
+ }
+ if(scp049.state!=="not_requested"){
+  showObjectMessage("SCP-049 уже находится в комплексе или запрошен.");
+  return;
+ }
+
+ const center=roomCenter(chamber);
+ const available=allGuards().slice().sort((a,b)=>
+  Math.hypot(a.x-center.x,a.y-center.y)-Math.hypot(b.x-center.x,b.y-center.y)
+ );
+ escortGuards=available.slice(0,2);
+ scp049.state="helicopter";
+ scp049.hp=500;
+ helicopter={x:center.x+500,y:center.y-400,targetX:center.x+130,targetY:center.y-100,timer:0};
+ showObjectMessage("SCP-049 запрошен. Ожидается вертолёт.");
+}
+
+document.getElementById("scp049Request").onclick=requestSCP049;
+
+function pathCrossesClosedDoor(path){
+ for(let i=1;i<path.length;i++){
+  if(doorOnSegment(path[i-1].x,path[i-1].y,path[i].x,path[i].y))return true;
+ }
+ return false;
+}
+
+function scpFindPath(x,y){
+ const path=findPath(scp049.x,scp049.y,x,y);
+ if(path.length<2||pathCrossesClosedDoor(path))return [];
+ return path;
+}
+
+function drawSCP049(){
+ if(zombieOrder){if(zombies.every(z=>!z.alive)){zombieOrder=false;showObjectMessage("Приказ выполнен: все зомби устранены.");}else{scp049.moving=false;scp049.path=[];}return;}
+ if(scp049.state==="not_requested"||scp049.state==="helicopter")return;
+
+ ctx.save();
+ ctx.fillStyle="#050505";
+ ctx.beginPath();
+ ctx.arc(scp049.x,scp049.y,scp049.state==="incapacitated"?10:13,0,Math.PI*2);
+ ctx.fill();
+
+ if(scp049.state==="active"||scp049.state==="incapacitated"||scp049.state==="returning"){
+  ctx.strokeStyle=scp049.state==="active"?"#b31f1f":"#d6c35a";
+  ctx.lineWidth=2/zoom;
+  ctx.beginPath();
+  ctx.arc(scp049.x,scp049.y,18,0,Math.PI*2);
+  ctx.stroke();
+ }
+
+ if(scp049.state==="active"){
+  ctx.fillStyle="#111";
+  ctx.fillRect(scp049.x-22,scp049.y-29,44,5);
+  ctx.fillStyle="#a51f1f";
+  ctx.fillRect(scp049.x-22,scp049.y-29,44*(scp049.hp/scp049.maxHp),5);
+ }
+ ctx.restore();
+}
+
+function drawHelicopter(){
+ if(!helicopter)return;
+ ctx.save();
+ ctx.translate(helicopter.x,helicopter.y);
+ ctx.fillStyle="#252a2d";
+ ctx.beginPath();
+ ctx.ellipse(0,0,34,13,0,0,Math.PI*2);
+ ctx.fill();
+ ctx.fillRect(-5,-22,10,20);
+ ctx.fillRect(-49,-2,25,4);
+ ctx.strokeStyle="#15191b";
+ ctx.lineWidth=3/zoom;
+ ctx.beginPath();
+ ctx.moveTo(-40,-20);ctx.lineTo(40,-20);
+ ctx.moveTo(0,-20);ctx.lineTo(0,20);
+ ctx.stroke();
+ ctx.restore();
+}
+
+function drawGuardBullets(){
+ ctx.save();
+ ctx.fillStyle="#ffe28a";
+ for(const b of guardBullets){
+  ctx.beginPath();
+  ctx.arc(b.x,b.y,3,0,Math.PI*2);
+  ctx.fill();
+ }
+ ctx.restore();
+}
+
+function drawZombie(z){
+ ctx.save();
+ ctx.fillStyle="#59634d";
+ ctx.beginPath();
+ ctx.arc(z.x,z.y,11,0,Math.PI*2);
+ ctx.fill();
+ ctx.strokeStyle="#20251d";
+ ctx.lineWidth=2/zoom;
+ ctx.stroke();
+ ctx.fillStyle="#171a1b";
+ ctx.fillRect(z.x-13,z.y-21,26,4);
+ ctx.fillStyle="#9b3333";
+ ctx.fillRect(z.x-13,z.y-21,26*(z.hp/80),4);
+ ctx.restore();
+}
+
+function drawZombieCorpses(){
+ ctx.save();
+ ctx.fillStyle="#050505";
+ for(const c of zombieCorpses){
+  ctx.beginPath();
+  ctx.arc(c.x,c.y,8,0,Math.PI*2);
+  ctx.fill();
+ }
+ ctx.restore();
+}
+
+// Отрисовка учёного.
+function drawScientist(sc){
+ if(sc.alive===false)return;
+ ctx.save();
+ ctx.fillStyle="#f7f7f7";
+ ctx.beginPath();
+ ctx.arc(sc.x,sc.y,11,0,Math.PI*2);
+ ctx.fill();
+ ctx.strokeStyle="#555";
+ ctx.lineWidth=2/zoom;
+ ctx.stroke();
+
+ ctx.fillStyle="#8b969b";
+ ctx.fillRect(sc.x-3,sc.y-2,6,4);
+
+ if(sc.selected){
+  ctx.strokeStyle="#35f36b";
+  ctx.lineWidth=3/zoom;
+  ctx.beginPath();
+  ctx.arc(sc.x,sc.y,19,0,Math.PI*2);
+  ctx.stroke();
+ }
+ ctx.restore();
+}
+
+function drawMessageBubble(x,y,text){
+ ctx.save();
+ const scale=1/zoom;
+ ctx.font=`${13*scale}px Arial`;
+ const pad=8*scale,maxW=210*scale;
+ const words=String(text).split(" ");
+ let lines=[],line="";
+ for(const word of words){
+  const test=line?line+" "+word:word;
+  if(ctx.measureText(test).width>maxW&&line){
+   lines.push(line);line=word;
+  }else line=test;
+ }
+ if(line)lines.push(line);
+ const lineH=16*scale;
+ const w=Math.min(maxW,Math.max(1,...lines.map(v=>ctx.measureText(v).width)))+pad*2;
+ const h=lines.length*lineH+pad*2+12*scale;
+ const bx=x-w/2,by=y-h-22*scale;
+ ctx.fillStyle="#f7f7f4";
+ ctx.strokeStyle="#303638";
+ ctx.lineWidth=1.5*scale;
+ ctx.beginPath();
+ ctx.roundRect(bx,by,w,h,8*scale);
+ ctx.fill();ctx.stroke();
+ ctx.fillStyle="#2879c7";
+ ctx.beginPath();
+ ctx.roundRect(bx+pad,by+4*scale,29*scale,11*scale,4*scale);
+ ctx.fill();
+ ctx.fillStyle="#fff";
+ ctx.font=`bold ${8*scale}px Arial`;
+ ctx.fillText("SMS",bx+pad+4*scale,by+12*scale);
+ ctx.fillStyle="#202426";
+ ctx.font=`${13*scale}px Arial`;
+ lines.forEach((v,i)=>ctx.fillText(v,bx+pad,by+pad+13*scale+(i+1)*lineH-3*scale));
+ ctx.beginPath();
+ ctx.moveTo(x-5*scale,by+h);
+ ctx.lineTo(x+2*scale,by+h);
+ ctx.lineTo(x,by+h+7*scale);
+ ctx.closePath();
+ ctx.fill();ctx.stroke();
+ ctx.restore();
+}
+
+function drawScientists(){
+ for(const sc of scientists){
+  if(sc.alive===false)continue;
+  if(sc.testAssignment){if(sc.moving)moveActor(sc,dt,75,allActors);continue;}
+  drawScientist(sc);
+  const room=roomForActor(sc);
+  if(sc.roomActivity&&room&&pointInsideRoom(sc.x,sc.y,room)&&
+     !(conversation&&conversation.scientistId===sc.id)){
+   drawMessageBubble(sc.x,sc.y-15,sc.roomActivity.text);
+  }
+ }
+ if(conversation){
+  const sc=scientists.find(v=>v.id===conversation.scientistId&&v.alive!==false);
+  if(sc){
+   drawMessageBubble(guard.x,guard.y-15,conversation.lines[conversation.step%2]);
+   drawMessageBubble(sc.x,sc.y-15,conversation.lines[(conversation.step+1)%2]);
+  }
+ }
+}
+
+function drawGuard(actor=guard){
+ if(actor.alive===false)return;
+ ctx.save();
+ ctx.translate(actor.x,actor.y);
+ ctx.rotate(actor.facing||0);
+
+ if(actor.isGBR){
+  // Отдельный компактный FN SCAR-SC бойца ГБР.
+  ctx.save();
+  ctx.translate(5,0);
+  ctx.fillStyle="#111820";ctx.strokeStyle="#070b10";ctx.lineWidth=1.5/zoom;
+  ctx.fillRect(-17,-4,7,8);ctx.strokeRect(-17,-4,7,8);
+  ctx.fillStyle="#303c49";ctx.fillRect(-10,-4,13,8);ctx.strokeRect(-10,-4,13,8);
+  ctx.fillStyle="#172330";ctx.fillRect(3,-3,13,6);ctx.fillRect(16,-1.7,9,3.4);
+  ctx.fillStyle="#657382";ctx.fillRect(-7,-2,8,1.2);ctx.fillRect(1,-5,9,1.2);
+  ctx.fillStyle="#202a35";ctx.beginPath();ctx.moveTo(-3,4);ctx.lineTo(3,4);ctx.lineTo(1,12);ctx.lineTo(-2,12);ctx.closePath();ctx.fill();
+  ctx.fillRect(4,3,4,5);ctx.restore();
+  // Тёмно-синяя форма и шлем.
+  ctx.fillStyle="#102b52";ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#071a35";ctx.lineWidth=2/zoom;ctx.stroke();
+  ctx.fillStyle="#244a78";ctx.fillRect(-7,-7,14,4);
+  ctx.fillStyle="#d4dce5";ctx.fillRect(-3,-2,6,2);
+ }else{
+  // Оружие обычного охранника.
+  ctx.save();
+  ctx.translate(5,0);
+  ctx.fillStyle="#171b1d";
+  ctx.strokeStyle="#080a0b";
+  ctx.lineWidth=1.5/zoom;
+  ctx.fillRect(-18,-4,7,8);
+  ctx.strokeRect(-18,-4,7,8);
+  ctx.fillStyle="#30383b";
+  ctx.fillRect(-12,-4,20,8);
+  ctx.strokeRect(-12,-4,20,8);
+  ctx.fillStyle="#171b1d";
+  ctx.fillRect(8,-2.2,12,4.4);
+  ctx.fillRect(19,-1.5,3,3);
+  ctx.fillStyle="#202629";
+  ctx.beginPath();
+  ctx.moveTo(-3,4);ctx.lineTo(3,4);ctx.lineTo(1,12);ctx.lineTo(-2,12);
+  ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillRect(5,3,4,5);
+  ctx.fillStyle="#667176";
+  ctx.fillRect(-7,-2,7,1.3);
+  ctx.fillRect(10,-1,5,1);
+  ctx.restore();
+
+  ctx.fillStyle="white";
+  ctx.beginPath();
+  ctx.arc(0,0,12,0,Math.PI*2);
+  ctx.fill();
+  ctx.strokeStyle="#333";
+  ctx.lineWidth=2/zoom;
+  ctx.stroke();
+ }
+
+ if(actor.selected){
+  ctx.strokeStyle="#35f36b";
+  ctx.lineWidth=3/zoom;
+  ctx.beginPath();
+  ctx.arc(0,0,20,0,Math.PI*2);
+  ctx.stroke();
+ }
+ ctx.restore();
+
+ const room=roomForActor(actor);
+ if(actor.roomActivity&&!conversation&&room&&pointInsideRoom(actor.x,actor.y,room)){
+  drawMessageBubble(actor.x,actor.y-15,actor.roomActivity.text);
+ }
+}
+
+function drawDoor(d){
+ const x=d.x*grid,y=d.y*grid,big=d.type==="bigDoor";
+ const w=big&&d.rotation===0?grid*2:grid,h=big&&d.rotation===1?grid*2:grid;
+ if(d.broken){ctx.save();ctx.strokeStyle="#d0a34a";ctx.lineWidth=3/zoom;ctx.beginPath();ctx.moveTo(x+5,y+5);ctx.lineTo(x+w-5,y+h-5);ctx.moveTo(x+w-5,y+5);ctx.lineTo(x+5,y+h-5);ctx.stroke();ctx.restore();return;}
+ ctx.save();
+ ctx.fillStyle="#202629";ctx.fillRect(x,y,w,h);
+ ctx.strokeStyle="#101416";ctx.lineWidth=2/zoom;ctx.strokeRect(x,y,w,h);
+ if(big){
+  ctx.fillStyle="#657176";
+  if(d.rotation===0){
+   const slide=d.open*grid;
+   ctx.fillRect(x+slide,y+4,grid-slide,h-8);
+   ctx.fillRect(x+grid,y+4,grid-slide,h-8);
+   ctx.fillStyle="#a9c2ca";ctx.fillRect(x+slide+grid*.72,y+9,7,9);ctx.fillRect(x+grid+grid*.28-slide-7,y+9,7,9);
+  }else{
+   const slide=d.open*grid;
+   ctx.fillRect(x+4,y+slide,w-8,grid-slide);
+   ctx.fillRect(x+4,y+grid,w-8,grid-slide);
+   ctx.fillStyle="#a9c2ca";ctx.fillRect(x+9,y+slide+grid*.72,9,7);ctx.fillRect(x+9,y+grid+grid*.28-slide-7,9,7);
+  }
+ }else if(d.rotation===0){
+  const shift=d.open*grid;ctx.fillStyle="#879399";ctx.fillRect(x+shift,y+4,grid*(1-d.open),grid-8);
+  ctx.fillStyle="#a9c2ca";ctx.fillRect(x+shift+10,y+9,9,7);
+ }else{
+  const shift=d.open*grid;ctx.fillStyle="#879399";ctx.fillRect(x+4,y+shift,grid-8,grid*(1-d.open));
+  ctx.fillStyle="#a9c2ca";ctx.fillRect(x+9,y+shift+10,7,9);
+ }
+ ctx.restore();
+}
+
+function drawPath(){
+ const actors=[guard,...extraGuards,...scientists].filter(a=>a.alive!==false);
+ for(const actor of actors){
+  if(!actor.manualCommand||!actor.moving||!actor.path||actor.path.length<2)continue;
+  ctx.save();
+  ctx.strokeStyle="#39ee69";
+  ctx.lineWidth=3/zoom;
+  ctx.setLineDash([10/zoom,8/zoom]);
+  ctx.beginPath();
+  ctx.moveTo(actor.x,actor.y);
+  for(let i=actor.pathIndex;i<actor.path.length;i++)ctx.lineTo(actor.path[i].x,actor.path[i].y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle="#39ee69";
+  ctx.beginPath();
+  ctx.arc(actor.targetX,actor.targetY,8/zoom,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+ }
+}
+
+function drawConstruction(){
+ for(const c of constructions){
+  const x=c.x*grid,y=c.y*grid,p=Math.min(1,c.progress/c.duration);
+  ctx.save();
+  ctx.globalAlpha=.35+.65*p;
+  if(c.type==="wall"||c.type==="whiteWall"){
+   ctx.fillStyle=c.type==="whiteWall"?"#e8edf0":"#8b969b";
+   ctx.fillRect(x,y,grid,grid);
+   ctx.strokeStyle="#e0e7e9";
+   ctx.lineWidth=2/zoom;
+   ctx.strokeRect(x,y,grid,grid);
+  }else drawDoor({x:c.x,y:c.y,type:c.type,rotation:c.rotation,open:0});
+  ctx.fillStyle="#39ee69";
+  ctx.fillRect(x,y-5/zoom,grid*p,3/zoom);
+  ctx.restore();
+ }
+}
+
+function drawBuildPreview(){
+ if(roomMode&&selectionStart&&selectionEnd){
+  const x=Math.min(selectionStart.x,selectionEnd.x)*grid;
+  const y=Math.min(selectionStart.y,selectionEnd.y)*grid;
+  const w=(Math.abs(selectionEnd.x-selectionStart.x)+1)*grid;
+  const h=(Math.abs(selectionEnd.y-selectionStart.y)+1)*grid;
+  ctx.save();
+  const colors={lab:"rgba(70,190,210,.28)",armory:"rgba(210,160,65,.28)",containment:"rgba(150,90,190,.3)"};
+  ctx.fillStyle=colors[roomType]||colors.lab;
+  ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle="#fff";
+  ctx.lineWidth=2/zoom;
+  ctx.strokeRect(x,y,w,h);
+  ctx.fillStyle="rgba(255,255,255,.7)";
+  ctx.font=`bold ${22/zoom}px Arial`;
+  ctx.textAlign="center";
+  const names={lab:"ЛАБОРАТОРИЯ",armory:"ОРУЖЕЙНАЯ",containment:"КАМЕРА СОДЕРЖАНИЯ",camera:"КАМЕРЫ D-КЛАССА",kitchen:"КУХНЯ"};
+  ctx.fillText(names[roomType]||"КОМНАТА",x+w/2,y+h/2);
+  ctx.restore();
+ }
+
+ if(!buildMode)return;
+ const cells=selecting&&selectionStart&&selectionEnd?
+  makeSelection(selectionStart,selectionEnd):pendingCells;
+
+ for(const c of cells){
+  const x=c.x*grid,y=c.y*grid;
+  ctx.save();
+  ctx.globalAlpha=.55;
+  if(buildType==="wall"){
+   ctx.fillStyle="#aab5ba";
+   ctx.fillRect(x,y,grid,grid);
+   ctx.strokeStyle="#fff";
+   ctx.lineWidth=2/zoom;
+   ctx.strokeRect(x,y,grid,grid);
+  }else drawDoor({x:c.x,y:c.y,type:buildType,rotation:doorRotation,open:0});
+  ctx.restore();
+ }
+}
+
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle="#777b7e";
+ ctx.fillRect(0,0,W,H);
+
+ ctx.save();
+ ctx.translate(W/2,H/2);
+ ctx.scale(zoom,zoom);
+ ctx.translate(-camX-world.w/2,-camY-world.h/2);
+
+ ctx.fillStyle="#777b7e";
+ ctx.fillRect(0,0,world.w,world.h);
+
+ for(const r of rooms){
+  const x=r.x1*grid,y=r.y1*grid;
+  const w=(r.x2-r.x1+1)*grid,h=(r.y2-r.y1+1)*grid;
+  ctx.save();
+  const colors={lab:"rgba(70,190,210,.20)",armory:"rgba(210,160,65,.20)",containment:"rgba(150,90,190,.24)",camera:"rgba(225,155,65,.22)",kitchen:"rgba(235,235,220,.22)"};
+  const borders={lab:"rgba(105,225,240,.75)",armory:"rgba(245,190,90,.75)",containment:"rgba(195,130,230,.9)",camera:"rgba(245,175,75,.9)",kitchen:"rgba(245,245,225,.9)"};
+  ctx.fillStyle=colors[r.type]||colors.lab;
+  ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle=borders[r.type]||borders.lab;
+  ctx.lineWidth=2/zoom;
+  ctx.strokeRect(x,y,w,h);
+  ctx.fillStyle="rgba(255,255,255,.42)";
+  ctx.font=`bold ${24/zoom}px Arial`;
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  const names={lab:"ЛАБОРАТОРИЯ",armory:"ОРУЖЕЙНАЯ",containment:"КАМЕРА СОДЕРЖАНИЯ",camera:"КАМЕРЫ D-КЛАССА",kitchen:"КУХНЯ"};
+  ctx.fillText(names[r.type]||"КОМНАТА",x+w/2,y+h/2);
+  ctx.restore();
+ }
+
+ ctx.strokeStyle="rgba(30,35,38,.28)";
+ ctx.lineWidth=1/zoom;
+ for(let x=0;x<=world.w;x+=grid){
+  ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke();
+ }
+ for(let y=0;y<=world.h;y+=grid){
+  ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke();
+ }
+
+ for(const w of walls){
+  ctx.fillStyle=w.white?"#e8edf0":"#34383b";
+  ctx.fillRect(w.x,w.y,w.w,w.h);
+  ctx.strokeStyle=w.white?"#aeb9bf":"#171a1c";
+  ctx.lineWidth=2/zoom;
+  ctx.strokeRect(w.x,w.y,w.w,w.h);
+ }
+
+ for(const d of doors)drawDoor(d);
+
+ drawConstruction();
+ drawPath();
+ drawZombieCorpses();
+ for(const z of zombies)if(z.alive)drawZombie(z);
+ drawScientists();
+ drawPlacedItems();
+ drawDClass();
+ drawTestEffects();
+ drawGuard(guard);
+ for(const g of extraGuards)drawGuard(g);
+ drawGuardBullets();
+ drawSCP049();
+ drawHelicopter();
+ if(gbrVehicle)drawGBRVehicle(gbrVehicle);
+ if(dClassVehicle){ctx.save();ctx.fillStyle="#29343a";ctx.strokeStyle="#111";ctx.lineWidth=3/zoom;ctx.fillRect(dClassVehicle.x-35,dClassVehicle.y-20,70,40);ctx.strokeRect(dClassVehicle.x-35,dClassVehicle.y-20,70,40);ctx.fillStyle="#e98b32";ctx.font=`bold ${10/zoom}px Arial`;ctx.textAlign="center";ctx.fillText("D-КЛАСС",dClassVehicle.x,dClassVehicle.y+4);ctx.restore();}
+ if(gbr)for(const a of gbr)drawGuard(a);
+ drawChefs();
+ drawBuildPreview();
+
+ ctx.restore();
+}
+// ---------------- Управление мышью ----------------
+
+let panning=false,lastX=0,lastY=0;
+
+canvas.addEventListener("contextmenu",e=>e.preventDefault());
+
+canvas.addEventListener("pointerdown",e=>{
+ const p=screenToWorld(e.clientX,e.clientY);
+ const cell=cellAt(p);
+
+ if(e.button===2){
+  const hitDoor=doors.find(d=>{const cx=(d.x+(d.type==="bigDoor"&&d.rotation===0?1:.5))*grid,cy=(d.y+(d.type==="bigDoor"&&d.rotation===1?1:.5))*grid;return Math.abs(p.x-cx)<(d.type==="bigDoor"&&d.rotation===0?grid:24)&&Math.abs(p.y-cy)<(d.type==="bigDoor"&&d.rotation===1?grid:24);});
+  if(hitDoor){showDoorMenu(hitDoor,e.clientX,e.clientY);return;}
+  if(scp049.state!=="not_requested"&&scp049.state!=="helicopter"&&Math.hypot(scp049.x-p.x,scp049.y-p.y)<30){showSCPMenu(e.clientX,e.clientY);return;}
+  if(itemsMode){
+   const blocked=placedItems.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<22);
+   if(!blocked){placedItems.push({type:itemType,x:cell.x*grid+grid/2,y:cell.y*grid+grid/2});showObjectMessage("Предмет размещён: "+itemTypeLabel(itemType));}
+   return;
+  }
+  if(personnelMode){
+   createStaffAt(
+    Math.max(20,Math.min(world.w-20,p.x)),
+    Math.max(20,Math.min(world.h-20,p.y)),
+    personnelType
+   );
+   return;
+  }
+
+  if(roomMode){
+   if(!selecting)confirmRoom();
+  }else if(buildMode){
+   if(!selecting)confirmConstruction();
+  }else if(selectedActor&&selectedActor.alive!==false){
+   const actor=selectedActor;
+   const nearbyScientist=(actor.role==="guard"||actor===guard)?
+    scientists.find(sc=>sc.alive!==false&&Math.hypot(sc.x-p.x,sc.y-p.y)<28):null;
+
+   let tx=Math.max(20,Math.min(world.w-20,p.x));
+   let ty=Math.max(20,Math.min(world.h-20,p.y));
+
+   if(nearbyScientist){
+    const dx=actor.x-nearbyScientist.x,dy=actor.y-nearbyScientist.y;
+    const len=Math.hypot(dx,dy)||1;
+    tx=nearbyScientist.x+dx/len*43;
+    ty=nearbyScientist.y+dy/len*43;
+   }
+
+   const path=findPath(actor.x,actor.y,tx,ty);
+   if(path.length>1){
+    if(actor===guard){
+     talkTarget=nearbyScientist?nearbyScientist.id:null;
+     conversation=null;
+    }else{
+     talkTarget=null;
+     conversation=null;
+    }
+    actor.targetX=tx;actor.targetY=ty;
+    actor.path=path;actor.pathIndex=1;
+    actor.moving=true;actor.manualCommand=true;
+   }
+  }
+  return;
+ }
+
+ if(e.button!==0)return;
+
+ if(buildMode||roomMode){
+  selecting=true;
+  selectionStart=cell;
+  selectionEnd=cell;
+  pendingCells=[];
+  canvas.setPointerCapture(e.pointerId);
+  return;
+ }
+
+ let hitActor=null;
+ const guards=allGuards().concat(gbr||[]).concat(dClass.filter(a=>a.alive!==false));
+ hitActor=guards.find(g=>Math.hypot(g.x-p.x,g.y-p.y)<22)||null;
+ if(!hitActor){
+  hitActor=chefs.find(a=>a.alive!==false&&Math.hypot(a.x-p.x,a.y-p.y)<20)||null;
+ }
+ if(!hitActor){
+  hitActor=scientists.find(sc=>sc.alive!==false&&Math.hypot(sc.x-p.x,sc.y-p.y)<20)||null;
+ }
+
+ selectedActor=hitActor;
+ for(const g of guards)g.selected=hitActor===g;
+ for(const sc of scientists)sc.selected=hitActor===sc;
+
+ if(!hitActor){
+  panning=true;
+  lastX=e.clientX;
+  lastY=e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+ }
+});
+
+canvas.addEventListener("pointermove",e=>{
+ if(selecting){
+  selectionEnd=cellAt(screenToWorld(e.clientX,e.clientY));
+  return;
+ }
+ if(!panning)return;
+ camX-=(e.clientX-lastX)/zoom;
+ camY-=(e.clientY-lastY)/zoom;
+ lastX=e.clientX;
+ lastY=e.clientY;
+});
+
+function pointerUp(e){
+ if(selecting){
+  selectionEnd=cellAt(screenToWorld(e.clientX,e.clientY));
+  pendingCells=makeSelection(selectionStart,selectionEnd);
+  selecting=false;
+ }
+ panning=false;
+}
+
+canvas.addEventListener("pointerup",pointerUp);
+canvas.addEventListener("pointercancel",pointerUp);
+
+// Поворот двери.
+addEventListener("keydown",e=>{
+ const k=e.key.toLowerCase();
+ keys.add(k);
+ if(buildMode&&buildType==="door"&&(k==="r"||k==="к")){
+  doorRotation=(doorRotation+1)%2;
+ }
+});
+
+addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
+
+canvas.addEventListener("wheel",e=>{
+ e.preventDefault();
+ zoom=Math.max(.5,Math.min(2,zoom*(e.deltaY<0?1.1:.9)));
+},{passive:false});
+
+// ---------------- Перемещение персонала ----------------
+
+function startScientistWalk(sc){
+ if(sc.alive===false)return;
+ if(talkTarget===sc.id||conversation&&conversation.scientistId===sc.id)return;
+
+ for(let tries=0;tries<12;tries++){
+  const tx=Math.max(25,Math.min(world.w-25,sc.x+(Math.random()-.5)*420));
+  const ty=Math.max(25,Math.min(world.h-25,sc.y+(Math.random()-.5)*320));
+  const path=findPath(sc.x,sc.y,tx,ty);
+  if(path.length>1){
+   sc.targetX=tx;sc.targetY=ty;
+   sc.path=path;sc.pathIndex=1;
+   sc.moving=true;sc.manualCommand=false;
+   return;
+  }
+ }
+ sc.wait=1.5;
+}
+
+function moveActor(actor,dt,speed,allActors){
+ if(actor.alive===false||!actor.moving||!actor.path.length)return;
+ let budget=speed*dt;
+
+ while(budget>0&&actor.pathIndex<actor.path.length){
+  const pt=actor.path[actor.pathIndex];
+  const dx=pt.x-actor.x,dy=pt.y-actor.y;
+  const dist=Math.hypot(dx,dy);
+
+  if(dist<1.5){
+   actor.x=pt.x;actor.y=pt.y;
+   actor.pathIndex++;
+   continue;
+  }
+
+  const step=Math.min(budget,dist);
+  const nx=actor.x+dx/dist*step,ny=actor.y+dy/dist*step;
+  const doorAhead=doorOnSegment(actor.x,actor.y,nx,ny);
+
+  if(doorAhead){
+   doorAhead.opening=true;
+   break;
+  }
+
+  if(segmentBlocked(actor.x,actor.y,nx,ny)){
+   const newPath=findPath(actor.x,actor.y,actor.targetX,actor.targetY);
+   if(newPath.length>1){
+    actor.path=newPath;actor.pathIndex=1;
+   }else{
+    actor.moving=false;actor.path=[];actor.manualCommand=false;
+   }
+   break;
+  }
+
+  actor.x=nx;actor.y=ny;
+  budget-=step;
+  if(step>=dist)actor.pathIndex++;
+ }
+
+ if(actor.pathIndex>=actor.path.length){
+  actor.moving=false;actor.path=[];actor.manualCommand=false;
+ }
+}
+
+function updateDoors(dt){
+ for(const d of doors){
+  const cx=(d.x+(d.type==="bigDoor"&&d.rotation===0?1:.5))*grid,cy=(d.y+(d.type==="bigDoor"&&d.rotation===1?1:.5))*grid;
+  const actors=allGuards().concat(scientists.filter(s=>s.alive!==false),dClass.filter(a=>a.alive!==false),chefs.filter(a=>a.alive!==false),gbr||[]);
+  d.opening=d.mode==="alwaysOpen"||(d.mode==="normal"&&actors.some(a=>a.moving&&Math.hypot(a.x-cx,a.y-cy)<65));
+  if(d.mode==="alwaysClosed")d.opening=false;
+
+  // Во время сопровождения SCP-049 охрана открывает дверь,
+  // если SCP подходит к ней.
+  if(scp049.state==="escorting"||scp049.state==="returning"){
+   if(Math.hypot(scp049.x-cx,scp049.y-cy)<75)d.opening=true;
+  }
+
+  if(d.hp<=0){d.open=1;d.opening=false;d.broken=true;}
+  if(d.opening)d.open=Math.min(1,d.open+dt*2.5);
+  else d.open=Math.max(0,d.open-dt*2.5);
+ }
+}
+
+// ---------------- Доставка SCP-049 ----------------
+
+function beginEscort(){
+ if(!helicopter)return;
+ const chamber=containmentRoom();
+ if(!chamber)return;
+
+ const center=roomCenter(chamber);
+ const door=doors.find(d=>
+  d.x>=chamber.x1&&d.x<=chamber.x2&&
+  d.y>=chamber.y1&&d.y<=chamber.y2
+ );
+
+ let startX=center.x,startY=center.y;
+ if(door){
+  startX=(door.x+.5)*grid;
+  startY=(door.y+.5)*grid;
+  if(door.rotation===0)startY-=grid*1.5;
+  else startX-=grid*1.5;
+ }
+
+ scp049.x=startX;
+ scp049.y=startY;
+ scp049.hp=500;
+ scp049.state="escorting";
+ scp049.message="Сопровождение";
+ scp049.path=findPath(scp049.x,scp049.y,center.x,center.y);
+ scp049.pathIndex=1;
+ scp049.moving=scp049.path.length>1;
+
+ escortGuards=escortGuards.filter(g=>g&&g.alive!==false);
+ escortGuards.forEach((g,i)=>{
+  const side=i===0?-1:1;
+  const tx=startX+side*35;
+  const ty=startY+30;
+  const path=findPath(g.x,g.y,tx,ty);
+  if(path.length>1){
+   g.path=path;g.pathIndex=1;g.moving=true;
+   g.targetX=tx;g.targetY=ty;
+  }
+ });
+
+ helicopter=null;
+ showObjectMessage("Охрана сопровождает SCP-049 в камеру содержания.");
+}
+
+function updateHelicopter(dt){
+ if(!helicopter)return;
+ helicopter.timer+=dt;
+ const dx=helicopter.targetX-helicopter.x;
+ const dy=helicopter.targetY-helicopter.y;
+ const dist=Math.hypot(dx,dy);
+
+ if(dist>5){
+  const step=Math.min(dist,180*dt);
+  helicopter.x+=dx/dist*step;
+  helicopter.y+=dy/dist*step;
+ }
+
+ if(helicopter.timer>3.5)beginEscort();
+}
+
+function moveSCPAlongPath(dt,speed){
+ if(!scp049.moving||!scp049.path.length)return;
+
+ let budget=speed*dt;
+ while(budget>0&&scp049.pathIndex<scp049.path.length){
+  const pt=scp049.path[scp049.pathIndex];
+  const dx=pt.x-scp049.x,dy=pt.y-scp049.y;
+  const dist=Math.hypot(dx,dy);
+
+  if(dist<2){
+   scp049.x=pt.x;scp049.y=pt.y;
+   scp049.pathIndex++;
+   continue;
+  }
+
+  const step=Math.min(budget,dist);
+  const nx=scp049.x+dx/dist*step;
+  const ny=scp049.y+dy/dist*step;
+
+  const door=doorOnSegment(scp049.x,scp049.y,nx,ny);
+  if(door){
+   // SCP сам дверь не открывает.
+   if(door.open<.85)break;
+  }
+
+  if(segmentBlocked(scp049.x,scp049.y,nx,ny)){
+   scp049.moving=false;
+   scp049.path=[];
+   break;
+  }
+
+  scp049.x=nx;scp049.y=ny;
+  budget-=step;
+  if(step>=dist)scp049.pathIndex++;
+ }
+
+ if(scp049.pathIndex>=scp049.path.length){
+  scp049.moving=false;
+  scp049.path=[];
+ }
+}
+
+function updateEscort(dt){
+ if(scp049.state==="escorting"){
+  moveSCPAlongPath(dt,65);
+
+  if(!scp049.moving){
+   const chamber=containmentRoom();
+   if(chamber&&pointInsideRoom(scp049.x,scp049.y,chamber)){
+    scp049.state="waiting_door";
+    scp049.escortTimer=2;
+    showObjectMessage("SCP-049 доставлен. Ожидается закрытие двери.");
+   }
+  }
+ }
+
+ if(scp049.state==="waiting_door"){
+  scp049.escortTimer-=dt;
+  if(scp049.escortTimer<=0){
+   const chamber=containmentRoom();
+   if(chamber){
+    const door=doors.find(d=>
+     d.x>=chamber.x1&&d.x<=chamber.x2&&
+     d.y>=chamber.y1&&d.y<=chamber.y2
+    );
+    if(door){
+     door.open=0;
+     door.opening=false;
+    }
+   }
+   scp049.state="active";
+   scp049.hp=500;
+   scp049.targetSearch=0;
+   showObjectMessage("SCP-049 активен. HP: 500");
+  }
+ }
+}
+
+// ---------------- Поведение SCP-049 ----------------
+
+function livingStaff(){
+ return scientists.filter(s=>s.alive!==false)
+  .concat(allGuards().filter(g=>g.alive!==false));
+}
+
+function findSCP049Target(){
+ const candidates=livingStaff();
+ let best=null,bestDist=Infinity,bestPath=null;
+
+ for(const actor of candidates){
+  const d=Math.hypot(actor.x-scp049.x,actor.y-scp049.y);
+  if(d>900||d>=bestDist)continue;
+
+  const path=scpFindPath(actor.x,actor.y);
+  if(path.length>1){
+   best=actor;
+   bestDist=d;
+   bestPath=path;
+  }
+ }
+
+ if(best){
+  scp049.target=best;
+  scp049.path=bestPath;
+  scp049.pathIndex=1;
+  scp049.moving=true;
+ }
+}
+
+function killStaffWithSCP(actor){
+ if(!actor||actor.alive===false)return;
+
+ actor.alive=false;
+ actor.moving=false;
+ actor.path=[];
+ actor.roomActivity=null;
+
+ if(selectedActor===actor)selectedActor=null;
+ if(conversation&&conversation.scientistId===actor.id){
+  conversation=null;
+  talkTarget=null;
+ }
+
+ scp049.victim={x:actor.x,y:actor.y};
+ scp049.x=actor.x;
+ scp049.y=actor.y;
+ scp049.moving=false;
+ scp049.path=[];
+ scp049.state="converting";
+ scp049.conversionTimer=5;
+ scp049.target=null;
+ showObjectMessage("SCP-049 проводит процедуру. До появления SCP-049-2: 5 сек.");
+}
+
+function updateSCP049(dt){
+ if(zombieOrder){if(zombies.every(z=>!z.alive)){zombieOrder=false;showObjectMessage("Приказ выполнен: все зомби устранены.");}else{scp049.moving=false;scp049.path=[];}return;}
+ if(scp049.state==="not_requested"||scp049.state==="helicopter")return;
+ if(scp049.state==="escorting"||scp049.state==="waiting_door"){
+  updateEscort(dt);
+  return;
+ }
+
+ if(scp049.state==="converting"){
+  scp049.conversionTimer-=dt;
+  if(scp049.conversionTimer<=0){
+   if(scp049.victim){
+    zombies.push({
+     x:scp049.victim.x,y:scp049.victim.y,
+     hp:80,maxHp:80,alive:true
+    });
+   }
+   scp049.victim=null;
+   scp049.state="active";
+   scp049.target=null;
+   showObjectMessage("Появился SCP-049-2. SCP-049 снова активен.");
+  }
+  return;
+ }
+
+ if(scp049.state==="incapacitated"){
+  scp049.escortTimer-=dt;
+  if(scp049.escortTimer<=0){
+   const chamber=containmentRoom();
+   if(chamber){
+    const center=roomCenter(chamber);
+    scp049.path=findPath(scp049.x,scp049.y,center.x,center.y);
+    scp049.pathIndex=1;
+    scp049.moving=scp049.path.length>1;
+    scp049.state="returning";
+    showObjectMessage("Охрана надела наручники и возвращает SCP-049 в камеру.");
+    escortGuards.forEach(g=>{
+     const p=findPath(g.x,g.y,scp049.x,scp049.y);
+     if(p.length>1){g.path=p;g.pathIndex=1;g.moving=true;}
+    });
+   }
+  }
+  return;
+ }
+
+ if(scp049.state==="returning"){
+  moveSCPAlongPath(dt,55);
+  if(!scp049.moving){
+   const chamber=containmentRoom();
+   if(chamber&&pointInsideRoom(scp049.x,scp049.y,chamber)){
+    scp049.hp=500;
+    scp049.state="active";
+    scp049.target=null;
+    scp049.targetSearch=0;
+    showObjectMessage("SCP-049 возвращён в камеру. HP восстановлено до 500.");
+   }
+  }
+  return;
+ }
+
+ if(scp049.state!=="active")return;
+
+ scp049.targetSearch-=dt;
+ if(!scp049.target||scp049.target.alive===false||scp049.targetSearch<=0){
+  scp049.target=null;
+  scp049.moving=false;
+  scp049.path=[];
+  findSCP049Target();
+  scp049.targetSearch=1.2;
+ }
+
+ if(scp049.target&&scp049.target.alive!==false){
+  if(Math.hypot(scp049.x-scp049.target.x,scp049.y-scp049.target.y)<19){
+   killStaffWithSCP(scp049.target);
+   return;
+  }
+
+  if(!scp049.moving){
+   const path=scpFindPath(scp049.target.x,scp049.target.y);
+   if(path.length>1){
+    scp049.path=path;
+    scp049.pathIndex=1;
+    scp049.moving=true;
+   }else{
+    scp049.target=null;
+   }
+  }
+ }
+
+ moveSCPAlongPath(dt,78);
+}
+
+// ---------------- Реакция учёных ----------------
+
+function updateScientistFear(dt){
+ if(scp049.state!=="active")return;
+
+ for(const sc of scientists){
+  if(sc.alive===false)continue;
+  if(sc.testAssignment){if(sc.moving)moveActor(sc,dt,75,allActors);continue;}
+  const dist=Math.hypot(sc.x-scp049.x,sc.y-scp049.y);
+  if(dist>300)continue;
+
+  sc.fearTimer=(sc.fearTimer||0)-dt;
+  if(sc.fearTimer>0||sc.moving)continue;
+
+  const dx=sc.x-scp049.x;
+  const dy=sc.y-scp049.y;
+  const len=Math.hypot(dx,dy)||1;
+
+  const tx=Math.max(25,Math.min(world.w-25,sc.x+dx/len*260));
+  const ty=Math.max(25,Math.min(world.h-25,sc.y+dy/len*260));
+  const path=findPath(sc.x,sc.y,tx,ty);
+
+  if(path.length>1){
+   sc.path=path;
+   sc.pathIndex=1;
+   sc.targetX=tx;sc.targetY=ty;
+   sc.moving=true;
+   sc.manualCommand=false;
+  }
+  sc.fearTimer=1.5;
+ }
+}
+
+// ---------------- Охрана стреляет из ПП ----------------
+
+function updateGuardCombat(dt){
+
+ for(const g of allGuards()){
+  if(g.alive===false)continue;
+
+  g.fireTimer=(g.fireTimer||0)-dt;
+  let target=null;
+  if(zombieOrder){target=zombies.find(z=>z.alive&&Math.hypot(z.x-g.x,z.y-g.y)<800)||null;}
+  if(!target&&scp049.state==="active")target=scp049;
+  if(!target)continue;
+  const dist=Math.hypot(g.x-target.x,g.y-target.y);
+  if(dist>650)continue;
+  if(segmentBlocked(g.x,g.y,target.x,target.y))continue;
+  if(target===scp049&&dist<150){const a=Math.atan2(g.y-scp049.y,g.x-scp049.x);const tx=Math.max(24,Math.min(world.w-24,g.x+Math.cos(a)*170));const ty=Math.max(24,Math.min(world.h-24,g.y+Math.sin(a)*170));const path=findPath(g.x,g.y,tx,ty);if(path.length>1){g.path=path;g.pathIndex=1;g.targetX=tx;g.targetY=ty;g.moving=true;}}
+  g.facing=Math.atan2(target.y-g.y,target.x-g.x);
+  if(g.fireTimer<=0){
+   const angle=Math.atan2(target.y-g.y,target.x-g.x);
+   const speed=950;
+   guardBullets.push({
+    x:g.x+Math.cos(angle)*15,
+    y:g.y+Math.sin(angle)*15,
+    vx:Math.cos(angle)*speed,
+    vy:Math.sin(angle)*speed,
+    life:1.2,
+    damage:10,target
+   });
+   g.fireTimer=.38;
+  }
+ }
+}
+
+function updateGuardBullets(dt){
+ for(let i=guardBullets.length-1;i>=0;i--){
+  const b=guardBullets[i];
+  b.x+=b.vx*dt;
+  b.y+=b.vy*dt;
+  b.life-=dt;
+
+  let hit=false;
+
+  if(b.target===scp049&&scp049.state==="active"&&Math.hypot(b.x-scp049.x,b.y-scp049.y)<16){
+   scp049.hp-=b.damage;
+   hit=true;
+
+   if(scp049.hp<=0){
+    scp049.hp=0;
+    scp049.state="incapacitated";
+    scp049.moving=false;
+    scp049.path=[];
+    scp049.target=null;
+    scp049.escortTimer=2;
+    showObjectMessage("SCP-049 обездвижен. Охрана надевает наручники.");
+   }
+  }
+
+  if(!hit&&b.target&&b.target!==scp049&&b.target.alive!==false&&Math.hypot(b.x-b.target.x,b.y-b.target.y)<15){b.target.hp-=b.damage;if(b.target.hp<=0){b.target.alive=false;b.target.hp=0;}hit=true;}
+
+  // Пули охраны также могут поражать SCP-049-2 и цели приказа.
+  if(!hit){
+   for(const z of zombies){
+    if(!z.alive)continue;
+    if(Math.hypot(b.x-z.x,b.y-z.y)<13){
+     z.hp-=b.damage;
+     hit=true;
+     if(z.hp<=0){
+      z.hp=0;
+      z.alive=false;
+      zombieCorpses.push({x:z.x,y:z.y});
+     }
+     break;
+    }
+   }
+  }
+
+  if(hit||b.life<=0||b.x<0||b.y<0||b.x>world.w||b.y>world.h){
+   guardBullets.splice(i,1);
+  }
+ }
+}
+
+// ---------------- Зомби ----------------
+
+function updateZombies(dt=0){
+ // У SCP-049-2 по 80 HP.
+ // После гибели остаётся неподвижная чёрная точка-труп.
+ for(const z of zombies){
+  if(z.alive){
+   let prey=null,preyDist=Infinity;for(const a of allGuards().concat(scientists).filter(a=>a.alive!==false)){const d0=Math.hypot(a.x-z.x,a.y-z.y);if(d0<preyDist){preyDist=d0;prey=a;}}
+   if(prey&&preyDist>20&&preyDist<900){const ang=Math.atan2(prey.y-z.y,prey.x-z.x),nx=z.x+Math.cos(ang)*42*dt,ny=z.y+Math.sin(ang)*42*dt;if(!segmentBlocked(z.x,z.y,nx,ny)){z.x=nx;z.y=ny;}}
+   let target=null,best=34;
+   for(const a of allGuards().concat(scientists).filter(a=>a.alive!==false)){const d=Math.hypot(a.x-z.x,a.y-z.y);if(d<best){best=d;target=a;}}
+   if(target){z.biteTimer=(z.biteTimer||0)-dt;if(z.biteTimer<=0){target.hp=(target.hp??target.maxHp)-30;z.biteTimer=1.15;if(target.hp<=0)killStaffByZombie(target);}}
+   if(z.doorBiteTimer===undefined)z.doorBiteTimer=0;
+   z.doorBiteTimer-=dt;
+   if(z.doorBiteTimer<=0){const d=doors.find(d=>!d.broken&&Math.hypot((d.x+(d.type==="bigDoor"&&d.rotation===0?1:.5))*grid-z.x,(d.y+(d.type==="bigDoor"&&d.rotation===1?1:.5))*grid-z.y)<35);if(d){d.hp-=30;z.doorBiteTimer=1.15;if(d.hp<=0){d.hp=0;d.broken=true;d.open=1;}}}
+  }
+  if(z.alive&&z.hp<=0){
+   z.alive=false;
+   zombieCorpses.push({x:z.x,y:z.y});
+  }
+ }
+}
+
+// ---------------- Разговор охранника с учёным ----------------
+
+function updateConversation(dt){
+ if(talkTarget!==null){
+  const sc=scientists.find(v=>v.id===talkTarget&&v.alive!==false);
+  if(!sc){
+   talkTarget=null;
+   conversation=null;
+  }else if(Math.hypot(guard.x-sc.x,guard.y-sc.y)<=64){
+   guard.moving=false;guard.path=[];guard.manualCommand=false;
+   sc.moving=false;sc.path=[];sc.manualCommand=false;
+
+   if(!conversation){
+    const lines=smallTalk[Math.floor(Math.random()*smallTalk.length)];
+    conversation={scientistId:sc.id,lines,step:0,time:0};
+   }
+  }
+ }
+
+ if(conversation){
+  const sc=scientists.find(v=>v.id===conversation.scientistId&&v.alive!==false);
+  if(!sc||Math.hypot(guard.x-sc.x,guard.y-sc.y)>64){
+   conversation=null;
+   talkTarget=null;
+  }else{
+   conversation.time+=dt;
+   if(conversation.time>=6){
+    conversation.time=0;
+    conversation.step++;
+    if(conversation.step>=2){
+     conversation.step=0;
+     conversation.lines=smallTalk[Math.floor(Math.random()*smallTalk.length)];
+    }
+   }
+  }
+ }
+}
+
+// ---------------- Игровое обновление ----------------
+
+function update(dt){
+ const speed=600/zoom;
+ if(keys.has("w")||keys.has("ц"))camY-=speed*dt;
+ if(keys.has("s")||keys.has("ы"))camY+=speed*dt;
+ if(keys.has("a")||keys.has("ф"))camX-=speed*dt;
+ if(keys.has("d")||keys.has("в"))camX+=speed*dt;
+
+ camX=Math.max(-W/zoom/2,Math.min(world.w-W/zoom/2,camX));
+ camY=Math.max(-H/zoom/2,Math.min(world.h-H/zoom/2,camY));
+
+ updateConstructions(dt);
+ updateHelicopter(dt);
+ updateDoors(dt);
+
+ const allActors=allGuards().concat(scientists.filter(s=>s.alive!==false));
+
+ for(const g of allGuards()){
+  if(g.moving)moveActor(g,dt,190,allActors);
+  if(!g.testAssignment&&!g.foodDelivery)updateRoomRoutine(g,dt,true);
+ }
+
+ for(const sc of scientists){
+  if(sc.alive===false)continue;
+  if(sc.testAssignment){if(sc.moving)moveActor(sc,dt,75,allActors);continue;}
+  const chamberNow=containmentRoom();
+  if(chamberNow&&pointInsideRoom(sc.x,sc.y,chamberNow)&&!sc.moving){const exitX=Math.max(25,Math.min(world.w-25,(chamberNow.x1-.8)*grid));const exitY=(chamberNow.y1+chamberNow.y2+1)*grid/2;sendActorTo(sc,exitX,exitY);}
+
+  if(scp049.state!=="active"||Math.hypot(sc.x-scp049.x,sc.y-scp049.y)>300){
+   if(talkTarget===sc.id||conversation&&conversation.scientistId===sc.id)continue;
+
+   if(sc.moving)moveActor(sc,dt,75,allActors);
+   else{
+    sc.wait-=dt;
+    if(sc.wait<=0&&(!sc.roomRoutine||sc.roomRoutine.phase==="outside")){
+     startScientistWalk(sc);
+    }
+   }
+   updateRoomRoutine(sc,dt,false);
+  }else{
+   updateRoomRoutine(sc,dt,false);
+  }
+ }
+
+ updateConversation(dt);
+ updateSCP049(dt);
+ updateScientistFear(dt);
+ updateGuardCombat(dt);
+ updateGuardBullets(dt);
+ updateZombies(dt);
+ updateEmergency(dt);
+ updateDClass(dt);
+ updateTests(dt);
+ updateChefs(dt);
+ updateKitchen(dt);
+ updateFoodDelivery();
+  updateAutosave(dt);
+
+ // Статус SCP.
+ if(scp049.state==="active"){
+  objectStatus.style.display="block";
+  objectStatus.textContent="SCP-049 — активен | HP: "+Math.ceil(scp049.hp)+"/500 | SCP-049-2: "+zombies.filter(z=>z.alive).length;
+ }else if(scp049.state==="not_requested"){
+  // Не показываем статус до запроса объекта.
+ }else if(scp049.state==="helicopter"){
+  objectStatus.style.display="block";
+  objectStatus.textContent="SCP-049 — вертолёт доставляет объект.";
+ }else if(scp049.state==="converting"){
+  objectStatus.style.display="block";
+  objectStatus.textContent="SCP-049 проводит процедуру: "+Math.max(0,scp049.conversionTimer).toFixed(1)+" сек.";
+ }
+}
+
+
+// ---------------- SCP Facility 1.5: дополнительные системы ----------------
+let zombieOrder=false;
+let gbr=null;
+let gbrVehicle=null;
+let gbrReturn=false;
+let gbrArrivalAnnounced=false;
+let nextGBRId=5000;
+
+function killStaffByZombie(actor){
+ if(!actor||actor.alive===false)return;
+ actor.hp=0;actor.alive=false;actor.moving=false;actor.path=[];actor.roomActivity=null;
+ if(selectedActor===actor)selectedActor=null;
+ if(conversation&&conversation.scientistId===actor.id){conversation=null;talkTarget=null;}
+ showObjectMessage((actor.role==="guard"?"Охранник":"Учёный")+" погиб от укуса SCP-049-2.");
+}
+
+function showMenuAt(x,y,html){
+ contextMenu.innerHTML=html;contextMenu.style.left=Math.min(x,innerWidth-220)+"px";contextMenu.style.top=Math.min(y,innerHeight-180)+"px";contextMenu.style.display="block";
+}
+function hideMenu(){contextMenu.style.display="none";}
+function showDoorMenu(d,x,y){
+ showMenuAt(x,y,`<div style="font-weight:bold;margin:3px 4px 8px">Дверь · ${Math.ceil(d.hp??300)} / 300 HP</div><button data-mode="normal">Обычный режим</button><button data-mode="alwaysOpen">Всегда открыта</button><button data-mode="alwaysClosed">Всегда закрыта</button>`);
+ contextMenu.querySelectorAll("button").forEach(b=>b.onclick=()=>{d.mode=b.dataset.mode;hideMenu();showObjectMessage("Режим двери изменён.");});
+}
+function showSCPMenu(x,y){
+ showMenuAt(x,y,'<div style="font-weight:bold;margin:3px 4px 8px">SCP-049 · Приказы</div><button id="zombieOrderButton">Устранить всех зомби</button>');
+ document.getElementById("zombieOrderButton").onclick=()=>{zombieOrder=true;scp049.moving=false;scp049.path=[];hideMenu();showObjectMessage("Приказ SCP-049 принят. Охрана займётся зомби.");};
+}
+addEventListener("pointerdown",e=>{if(!contextMenu.contains(e.target))hideMenu();});
+
+// Вкладка экстренных служб: ГБР прибывает на бронированной машине.
+function drawGBRVehicle(v){
+ ctx.save();ctx.translate(v.x,v.y);ctx.rotate(v.angle||0);
+ // Корпус бронированного микроавтобуса.
+ ctx.fillStyle="#202a32";ctx.strokeStyle="#090f15";ctx.lineWidth=3/zoom;
+ ctx.beginPath();ctx.roundRect(-42,-22,84,44,7);ctx.fill();ctx.stroke();
+ ctx.fillStyle="#344b5a";ctx.fillRect(-19,-16,28,32);
+ ctx.fillStyle="#17232d";ctx.fillRect(12,-15,21,30);
+ ctx.strokeStyle="#71818b";ctx.lineWidth=1.5/zoom;ctx.strokeRect(-19,-16,28,32);ctx.strokeRect(12,-15,21,30);
+ ctx.fillStyle="#101820";ctx.fillRect(-37,-26,18,6);ctx.fillRect(19,-26,18,6);ctx.fillRect(-37,20,18,6);ctx.fillRect(19,20,18,6);
+ ctx.fillStyle="#d7dce0";ctx.fillRect(35,-13,4,8);ctx.fillRect(35,5,4,8);
+ ctx.fillStyle="#b6c3cc";ctx.font=`bold ${8/zoom}px Arial`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("ГБР",-5,0);
+ ctx.restore();
+}
+
+const gbrCallButton=document.createElement("button");
+gbrCallButton.textContent="Вызвать ГБР";
+gbrCallButton.onclick=()=>{
+ if(gbr){
+  if(!gbrReturn){
+   gbrReturn=true;
+   const v=gbrVehicle;
+   if(v){for(const a of gbr){const path=findPath(a.x,a.y,v.x,v.y);a.path=path;a.pathIndex=path.length>1?1:0;a.moving=path.length>1;a.boarded=false;}}
+   showObjectMessage("ГБР возвращается к бронированной машине.");
+  }
+  return;
+ }
+ if(gbrVehicle){showObjectMessage("Машина ГБР уже в пути.");return;}
+ const delivery=rooms.find(r=>r.type==="delivery");
+ if(!delivery){showObjectMessage("Нельзя вызвать ГБР: на карте нет комнаты «Доставка».");return;}
+ const cx=camX+world.w/2,cy=camY+world.h/2;
+ const roomCx=(delivery.x1+delivery.x2+1)*grid/2;
+ const roomCy=(delivery.y1+delivery.y2+1)*grid/2;
+ const tx=Math.max(120,Math.min(world.w-120,delivery.x1*grid-78));
+ const ty=Math.max(120,Math.min(world.h-120,roomCy));
+ gbrVehicle={x:Math.max(120,Math.min(world.w-120,cx+520)),y:Math.max(120,Math.min(world.h-120,cy+260)),targetX:tx,targetY:ty,deliveryX:roomCx,deliveryY:roomCy,angle:0,timer:0,phase:"arriving"};
+ gbrArrivalAnnounced=false;
+ showObjectMessage("ГБР вызвана. Бронированная машина направляется к комнате «Доставка».");
+};
+emergencyToggle.insertAdjacentElement("afterend",gbrCallButton);
+gbrCallButton.style.display="none";
+emergencyToggle.addEventListener("click",()=>{gbrCallButton.style.display=emergencyMode?"block":"none";});
+
+function updateEmergency(dt){
+ if(gbrVehicle){
+  const v=gbrVehicle;v.timer+=dt;
+  if(v.phase==="arriving"||v.phase==="departing"){
+   const dx=v.targetX-v.x,dy=v.targetY-v.y,dist=Math.hypot(dx,dy);
+   if(dist>5){v.angle=Math.atan2(dy,dx);const step=Math.min(dist,210*dt);v.x+=dx/dist*step;v.y+=dy/dist*step;}
+   else if(v.phase==="arriving"){v.phase="unloading";v.timer=0;}
+   else {gbrVehicle=null;}
+  }else if(v.phase==="unloading"&&v.timer>1.5){
+   gbr=[];
+   const delivery=rooms.find(r=>r.type==="delivery");
+   for(let i=0;i<6;i++){
+    const a=i/6*Math.PI*2;
+    const member={id:nextGBRId++,role:"guard",isGBR:true,x:v.x+Math.cos(a)*58,y:v.y+Math.sin(a)*42,hp:80,maxHp:80,alive:true,moving:false,path:[],pathIndex:0,facing:0,fireTimer:0,selected:false,boarded:false,available:false,delivering:true};
+    if(delivery){const point=randomRoomPoint(delivery);sendActorTo(member,point.x,point.y);}
+    gbr.push(member);
+   }
+   v.phase="parked";v.timer=0;
+   showObjectMessage("Бойцы вышли из машины и направляются в комнату «Доставка».");
+  }
+ }
+ if(gbr&&gbr.length){
+  if(gbrReturn){
+   const v=gbrVehicle;
+   if(v){
+    for(const a of gbr){
+     if(a.boarded)continue;
+     if(a.moving)moveActor(a,dt,170,[]);
+     if(Math.hypot(a.x-v.x,a.y-v.y)<34){a.boarded=true;a.moving=false;a.alive=false;}
+    }
+    if(gbr.every(a=>a.boarded||a.alive===false)){
+     gbr=null;gbrReturn=false;v.phase="departing";v.targetX=Math.max(100,Math.min(world.w-100,v.x+520));v.targetY=Math.max(100,Math.min(world.h-100,v.y+160));v.timer=0;
+     showObjectMessage("Бойцы сели в машину. ГБР покидает комплекс.");
+    }
+   }else{gbr=null;gbrReturn=false;}
+  }else{
+   const delivery=rooms.find(r=>r.type==="delivery");
+   for(const a of gbr){
+    if(a.delivering){
+     if(a.moving)moveActor(a,dt,170,[]);
+     if(delivery&&pointInsideRoom(a.x,a.y,delivery)){
+      a.delivering=false;a.available=true;a.moving=false;a.path=[];
+     }else if(!a.moving&&delivery){
+      const point=randomRoomPoint(delivery);sendActorTo(a,point.x,point.y);
+     }
+     continue;
+    }
+    if(!a.available)continue;
+    if(a.moving)moveActor(a,dt,170,[]);
+    let target=zombies.filter(z=>z.alive).sort((p,q)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(q.x-a.x,q.y-a.y))[0]||null;
+    if(!target&&scp049.state==="active")target=scp049;
+    if(target){
+     const dist=Math.hypot(target.x-a.x,target.y-a.y);
+     if(dist>175&&!a.moving){const ang=Math.atan2(a.y-target.y,a.x-target.x);const tx=target.x+Math.cos(ang)*125,ty=target.y+Math.sin(ang)*125;sendActorTo(a,tx,ty);}
+     if(dist<620&&!segmentBlocked(a.x,a.y,target.x,target.y)&&a.fireTimer<=0){
+      const angle=Math.atan2(target.y-a.y,target.x-a.x);a.facing=angle;
+      guardBullets.push({x:a.x+Math.cos(angle)*15,y:a.y+Math.sin(angle)*15,vx:Math.cos(angle)*900,vy:Math.sin(angle)*900,life:1.2,damage:25,target});
+      a.fireTimer=.55;
+     }
+    }
+    a.fireTimer=Math.max(0,a.fireTimer-dt);
+   }
+   if(!gbrArrivalAnnounced&&gbr.every(a=>a.available||a.alive===false)){
+    gbrArrivalAnnounced=true;
+    showObjectMessage("ГБР прибыла в комнату «Доставка». Теперь бойцами можно управлять.");
+   }
+  }
+ }
+}
+
+
+// ---------------- D-класс, тесты, кухня и предметы ----------------
+function itemTypeLabel(t){return ({shower:"душ",drain:"слив",bed:"кровать",stove:"плита",fridge:"холодильник",board:"нарезочная доска"})[t]||t;}
+function drawPlacedItems(){
+ for(const o of placedItems){ctx.save();ctx.translate(o.x,o.y);ctx.lineWidth=2/zoom;
+  if(o.type==="bed"){ctx.fillStyle="#d7dce0";ctx.fillRect(-13,-8,26,16);ctx.fillStyle="#f5f5f5";ctx.fillRect(-11,-6,8,12);ctx.strokeStyle="#555";ctx.strokeRect(-13,-8,26,16);}
+  else if(o.type==="shower"){ctx.strokeStyle="#b7d4df";ctx.fillStyle="#7899a6";ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.stroke();}
+  else if(o.type==="drain"){ctx.fillStyle="#343a3d";ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#aab3b7";ctx.stroke();for(let i=-5;i<=5;i+=5){ctx.beginPath();ctx.moveTo(i,-6);ctx.lineTo(i,6);ctx.stroke();}}
+  else if(o.type==="stove"){ctx.fillStyle="#555d61";ctx.fillRect(-12,-12,24,24);ctx.fillStyle="#171b1d";for(const [x,y] of [[-6,-6],[6,-6],[-6,6],[6,6]]){ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();}}
+  else if(o.type==="fridge"){ctx.fillStyle="#dce4e7";ctx.fillRect(-10,-13,20,26);ctx.strokeStyle="#69777d";ctx.strokeRect(-10,-13,20,26);ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(10,0);ctx.stroke();}
+  else {ctx.fillStyle="#b68a55";ctx.fillRect(-12,-8,24,16);ctx.strokeStyle="#65472c";ctx.strokeRect(-12,-8,24,16);ctx.strokeStyle="#e4c99e";ctx.beginPath();ctx.moveTo(-7,-3);ctx.lineTo(7,3);ctx.stroke();}
+  ctx.restore();
+ }
+}
+function drawDClass(){for(const a of dClass){if(a.alive===false)continue;ctx.save();ctx.fillStyle="#e98b32";ctx.beginPath();ctx.arc(a.x,a.y,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#793e13";ctx.lineWidth=2/zoom;ctx.stroke();if(a.selected){ctx.strokeStyle="#35f36b";ctx.beginPath();ctx.arc(a.x,a.y,18,0,Math.PI*2);ctx.stroke();}ctx.restore();}}
+function drawChefs(){for(const c of chefs){if(c.alive===false)continue;ctx.save();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(c.x,c.y,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#555";ctx.stroke();ctx.fillRect(c.x-8,c.y-14,16,5);ctx.beginPath();ctx.arc(c.x-5,c.y-15,4,Math.PI,0);ctx.arc(c.x+5,c.y-15,4,Math.PI,0);ctx.fill();ctx.restore();}}
+function drawTestEffects(){for(const t of testRuns){if(t.phase==="observing"&&t.scientist&&t.scientist.alive!==false)drawMessageBubble(t.scientist.x,t.scientist.y-15,"SMS: Заполняю бланк тестирования...");}}
+function cameraRooms(){return rooms.filter(r=>r.type==="camera"&&doors.some(d=>d.x>=r.x1&&d.x<=r.x2&&d.y>=r.y1&&d.y<=r.y2&&!d.broken)&&["bed","shower","drain"].every(t=>placedItems.some(o=>o.type===t&&pointInsideRoom(o.x,o.y,r))));}
+function cameraCapacity(r){return Math.max(1,Math.floor(((r.x2-r.x1+1)*(r.y2-r.y1+1))/12));}
+function cameraOccupancy(r){return dClass.filter(a=>a.alive!==false&&r._id!==undefined&&a.roomId===r._id).length;}
+function roomEntryPoint(r){
+ const d=doors.find(d=>d.x>=r.x1&&d.x<=r.x2&&d.y>=r.y1&&d.y<=r.y2&&!d.broken);
+ if(!d)return randomRoomPoint(r);
+ const cx=(d.x+(d.type==="bigDoor"&&d.rotation===0?1:.5))*grid;
+ const cy=(d.y+(d.type==="bigDoor"&&d.rotation===1?1:.5))*grid;
+ if(d.rotation===0)return {x:cx,y:Math.min((r.y2+1)*grid-22,cy+grid*1.35)};
+ return {x:Math.min((r.x2+1)*grid-22,cx+grid*1.35),y:cy};
+}
+function assignRoomEntry(actor,r){
+ const q=roomEntryPoint(r);actor.roomId=r._id;actor.waitingDelivery=false;actor.delivering=false;
+ if(!sendActorTo(actor,q.x,q.y)){actor.retryRoom=r;actor.moving=false;actor.path=[];return false;}
+ return true;
+}
+function assignDClassConvoy(actor,room){
+ const escort=allGuards().find(g=>g.alive!==false&&!g.testAssignment&&!g.foodDelivery&&!g.escortFor&&!g.moving);
+ if(!escort)return;
+ escort.escortFor=actor;actor.escortGuard=escort;
+ const q=roomEntryPoint(room);sendActorTo(escort,q.x,q.y);
+}
+function refreshTestList(){
+ const targets=[{id:"scp049",name:"SCP-049"},...zombies.filter(z=>z.alive).map(z=>({id:"z"+z.id,name:"SCP-049-2"}))];
+ if(!targets.length){testList.innerHTML='<div style="color:#bbb;font-size:12px">Пока нет доступных объектов для тестирования.</div>';return;}
+ testList.innerHTML=targets.map(t=>`<div style="font-size:13px;margin:6px 0;padding:5px;border-bottom:1px solid #444">${t.name}<button data-test="${t.id}">Сделать тестирование</button></div>`).join("");
+ testList.querySelectorAll("button[data-test]").forEach(b=>b.onclick=()=>startTest(b.dataset.test));
+}
+function startTest(targetId){
+ if(testRuns.some(t=>t.targetId===targetId&&t.phase!=="done")){showObjectMessage("Тестирование этого объекта уже идёт.");return;}
+ const room=cameraRooms().find(r=>cameraOccupancy(r)>0);if(!room){showObjectMessage("Нужна оборудованная камера D-класса с человеком внутри.");return;}
+ const dc=dClass.find(a=>a.alive!==false&&a.roomId===room._id&&!a.testSubject);if(!dc){showObjectMessage("Нет свободного D-класса для тестирования.");return;}
+ const sc=scientists.find(a=>a.alive!==false&&!a.testAssignment),gr=allGuards().find(a=>a.alive!==false&&!a.testAssignment&&!a.foodDelivery);if(!sc||!gr){showObjectMessage("Для теста нужны свободные учёный и охранник.");return;}
+ const target=targetId==="scp049"?scp049:zombies.find(z=>"z"+z.id===targetId&&z.alive);
+ if(!target){showObjectMessage("Объект не найден.");return;}
+ dc.testSubject=true;dc.testAssignment=true;dc.roomId=null;sc.testAssignment=true;gr.testAssignment=true;
+ const positions=[{a:dc,x:target.x+45,y:target.y+35},{a:sc,x:target.x+95,y:target.y+45},{a:gr,x:target.x-55,y:target.y+35}];
+ for(const q of positions){q.a.testGoal={x:q.x,y:q.y};sendActorTo(q.a,q.x,q.y);}
+ testRuns.push({targetId,target,dc,scientist:sc,guard:gr,phase:"approach",timer:60});
+ showObjectMessage("Начато тестирование. Группа направляется к объекту.");
+}
+function updateTests(dt){
+ for(const t of testRuns){if(t.phase==="done")continue;
+  if(t.target!==scp049&&t.target.alive===false){t.phase="done";continue;}
+  if(t.phase==="approach"){
+   for(const a of [t.dc,t.scientist,t.guard]){
+    if(a.alive===false)continue;
+    if(!a.moving&&a.testGoal&&Math.hypot(a.x-a.testGoal.x,a.y-a.testGoal.y)>22)sendActorTo(a,a.testGoal.x,a.testGoal.y);
+   }
+   if([t.dc,t.scientist,t.guard].every(a=>a.alive===false||(!a.moving&&a.testGoal&&Math.hypot(a.x-a.testGoal.x,a.y-a.testGoal.y)<30))){t.phase="observing";t.timer=60;showObjectMessage("D-класс введён. Учёный заполняет бланк, охранник наблюдает за безопасностью.");}
+  }else if(t.phase==="observing"){
+   t.timer-=dt;
+   if(t.dc.alive===false||t.timer<=0){
+    t.phase="done";
+    if(t.dc.alive!==false){const room=cameraRooms().find(r=>cameraOccupancy(r)<cameraCapacity(r))||cameraRooms()[0];if(room){room._id??=Math.random().toString(36).slice(2);t.dc.testSubject=false;t.dc.testAssignment=false;t.dc.testGoal=null;assignRoomEntry(t.dc,room);}else t.dc.alive=false;}
+    for(const a of [t.scientist,t.guard]){if(a&&a.alive!==false){a.testAssignment=false;a.testGoal=null;a.moving=false;a.path=[];}}
+    showObjectMessage(t.dc.alive===false?"Тестирование завершено. D-класс погиб; тело осталось на месте.":"Тестирование завершено. D-класс возвращается в камеру.");
+   }
+  }
+ }
+}
+function updateDClass(dt){
+ if(dClassVehicle){const v=dClassVehicle;const dx=v.tx-v.x,dy=v.ty-v.y,dist=Math.hypot(dx,dy);if(dist>4){const st=Math.min(dist,190*dt);v.x+=dx/dist*st;v.y+=dy/dist*st;}else{
+  const arriving=dClass.filter(a=>a.alive!==false&&a.delivering);arriving.forEach((a,i)=>{a.x=v.x+(i%3)*18-18;a.y=v.y+Math.floor(i/3)*18-9;});dClassVehicle=null;
+  for(const a of arriving){const room=cameraRooms().find(r=>cameraOccupancy(r)<cameraCapacity(r));if(room){room._id??=Math.random().toString(36).slice(2);assignRoomEntry(a,room);assignDClassConvoy(a,room);}else{const delivery=rooms.find(r=>r.type==="delivery");if(delivery){delivery._id??="delivery";assignRoomEntry(a,delivery);a.waitingDelivery=true;}}}
+  dClassOrderInProgress=false;showObjectMessage("D-класс прибыл. Конвой сопровождает людей к камерам.");
+ }}
+ for(const a of dClass){if(a.alive===false)continue;if(a.moving)moveActor(a,dt,82,[]);if(a.escortGuard&&pointInsideRoom(a.x,a.y,cameraRooms().find(r=>r._id===a.roomId)||{x1:99999,x2:99999,y1:99999,y2:99999})){const eg=a.escortGuard;eg.escortFor=null;a.escortGuard=null;const rr=rooms.find(r=>r.type==="camera"&&r._id===a.roomId);if(rr){const ex=Math.max(24,(rr.x1-.8)*grid),ey=(rr.y1+rr.y2+1)*grid/2;sendActorTo(eg,ex,ey);eg.returningFromEscort=true;}}if(a.retryRoom&&!a.moving){const r=a.retryRoom;a.retryRoom=null;assignRoomEntry(a,r);}if(a.waitingDelivery){const room=cameraRooms().find(r=>cameraOccupancy(r)<cameraCapacity(r));if(room){room._id??=Math.random().toString(36).slice(2);assignRoomEntry(a,room);}}}
+}
+function updateChefs(dt){
+ for(const c of chefs){if(c.alive===false)continue;if(c.moving)moveActor(c,dt,75,[]);if(!c.moving){const k=rooms.find(r=>r.type==="kitchen");if(k){const q=randomRoomPoint(k);sendActorTo(c,q.x,q.y);}}}
+}
+function updateKitchen(dt){
+ // Повара — полноценный персонал: перемещаются внутри кухни и готовят только при наличии оборудования.
+ kitchenFoodTimer+=dt;if(kitchenFoodTimer<24)return;kitchenFoodTimer=0;
+ const kitchen=rooms.find(r=>r.type==="kitchen");if(!kitchen)return;
+ const has=t=>placedItems.some(o=>o.type===t&&pointInsideRoom(o.x,o.y,kitchen));
+ if(!has("stove")||!has("fridge")||!has("board")||!chefs.some(c=>c.alive!==false))return;
+ const target=dClass.find(a=>a.alive!==false&&a.roomId&&a.roomId!=="delivery"&&!a.testSubject&&!a.foodDelivered);
+ if(!target)return;
+ const room=cameraRooms().find(r=>r._id===target.roomId);if(!room)return;
+ const guardActor=allGuards().find(g=>g.alive!==false&&!g.foodDelivery&&!g.testAssignment&&!g.moving);if(!guardActor)return;
+ guardActor.foodDelivery={phase:"enter",room,target};const q=roomEntryPoint(room);sendActorTo(guardActor,q.x,q.y);
+ showObjectMessage("Повар приготовил еду. Охранник несёт её в камеру D-класса.");
+}
+function updateFoodDelivery(){
+ for(const g of allGuards()){if(g.returningFromEscort&&!g.moving){g.returningFromEscort=false;}const job=g.foodDelivery;if(!job||g.alive===false)continue;
+  if(job.phase==="enter"&&!g.moving){if(pointInsideRoom(g.x,g.y,job.room)){job.phase="exit";job.target.foodDelivered=true;const x=Math.max(24,(job.room.x1-.8)*grid),y=(job.room.y1+job.room.y2+1)*grid/2;sendActorTo(g,x,y);}else{const q=roomEntryPoint(job.room);sendActorTo(g,q.x,q.y);}}
+  else if(job.phase==="exit"&&!g.moving){g.foodDelivery=null;showObjectMessage("Охранник передал еду D-классу и вышел из камеры.");}
+ }
+}
+function requestDClass(mode){
+ const rawCams=rooms.filter(r=>r.type==="camera"),cams=cameraRooms();if(!rawCams.length){showObjectMessage("Нельзя запросить D-класс: построй хотя бы одну камеру.");return;}if(!cams.length){showObjectMessage("В камерах должны быть кровать, душ и слив.");return;}if(dClassOrderInProgress||dClassVehicle){showObjectMessage("Машина D-класса уже в пути.");return;}
+ let free=cams.reduce((n,r)=>n+cameraCapacity(r)-cameraOccupancy(r),0);let count=mode==="min"?1:mode==="half"?Math.ceil(free/2):free;count=Math.max(0,count);if(!count){showObjectMessage("Все камеры уже заполнены.");return;}
+ for(let i=0;i<count;i++)dClass.push({id:9000+i+Date.now()%100000,x:0,y:0,role:"dclass",hp:40,maxHp:40,alive:true,moving:false,path:[],pathIndex:0,selected:false,delivering:true});
+ const delivery=rooms.find(r=>r.type==="delivery");const cx=delivery?(delivery.x1+delivery.x2+1)*grid/2:camX+world.w/2;const cy=delivery?(delivery.y1+delivery.y2+1)*grid/2:camY+world.h/2;
+ dClassVehicle={x:Math.min(world.w-100,cx+500),y:Math.min(world.h-100,cy+260),tx:cx,ty:cy};dClassOrderInProgress=true;showObjectMessage("Запрошен D-класс: "+count+" человек. Бронированная машина в пути.");
+}
+const dClassPanel=document.createElement("div");dClassPanel.style.cssText="display:none;margin-top:8px";dClassPanel.innerHTML='<div style="font-size:13px;margin:4px 0">Стандартный запрос</div><button data-dc="max">Максимум</button><button data-dc="min">Минимум</button><button data-dc="half">Половина свободных мест</button><button data-dc="fill">Заполнить недостающие камеры</button>';
+objectOptions.appendChild(dClassPanel);const dClassToggle=document.createElement("button");dClassToggle.textContent="Запросить D-класс";objectOptions.insertBefore(dClassToggle,objectOptions.firstChild);dClassToggle.onclick=()=>{dClassPanel.style.display=dClassPanel.style.display==="none"?"block":"none";};dClassPanel.querySelectorAll("button").forEach(b=>b.onclick=()=>requestDClass(b.dataset.dc));
+const hireChef=document.createElement("button");hireChef.textContent="Нанять повара";personnelOptions.appendChild(hireChef);hireChef.onclick=()=>{const kitchen=rooms.find(r=>r.type==="kitchen");if(!kitchen){showObjectMessage("Сначала построй кухню.");return;}const q=randomRoomPoint(kitchen);chefs.push({x:q.x,y:q.y,alive:true,moving:false,path:[],pathIndex:0,role:"chef"});showObjectMessage("Повар нанят.");};
+
+
+
+// ---------------- Сохранения ----------------
+const SAVE_KEY = "scp_facility_save_v1"; // legacy save from the first Alpha 1.5 build
+const SAVE_SLOTS_KEY = "scp_architect_management_save_slots_v1";
+const ACTIVE_SLOT_KEY = "scp_architect_management_active_slot_v1";
+let saveNoticeUntil = 0;
+let lastSavedAt = 0;
+let saveSlots = {};
+let activeSaveSlot = "";
+
+function saveActorCopy(actor){
+ if(!actor)return null;
+ const copy={};
+ for(const [key,value] of Object.entries(actor)){
+  if(["escortGuard","escortFor","retryRoom","foodDelivery","target","victim"].includes(key))continue;
+  if(typeof value==="function")continue;
+  copy[key]=value;
+ }
+ copy.testAssignment=false;copy.testSubject=false;copy.testGoal=null;
+ copy.escortGuard=null;copy.escortFor=null;copy.foodDelivery=null;copy.retryRoom=null;
+ return copy;
+}
+function saveArray(arr){return arr.map(v=>v&&typeof v==="object"?saveActorCopy(v):v);}
+function makeSaveData(){
+ const scp={...scp049,path:scp049.path||[],target:null,victim:null};
+ return {
+  version:1,savedAt:new Date().toISOString(),
+  camera:{camX,camY,zoom},world:{...world},
+  walls:saveArray(walls),doors:saveArray(doors),rooms:saveArray(rooms),
+  constructions:saveArray(constructions),placedItems:saveArray(placedItems),
+  guard:saveActorCopy(guard),extraGuards:saveArray(extraGuards),
+  scientists:saveArray(scientists),dClass:saveArray(dClass),chefs:saveArray(chefs),
+  scp049:scp,zombies:saveArray(zombies),zombieCorpses:saveArray(zombieCorpses),
+  helicopter:helicopter?{...helicopter}:null,
+  gbr:Array.isArray(gbr)?saveArray(gbr):null,
+  gbrVehicle:gbrVehicle?{...gbrVehicle}:null,
+  gbrReturn,gbrArrivalAnnounced,nextStaffId,nextGBRId,kitchenFoodTimer
+ };
+}
+function persistSaveSlots(){localStorage.setItem(SAVE_SLOTS_KEY,JSON.stringify(saveSlots));}
+function loadSaveSlots(){
+ try{saveSlots=JSON.parse(localStorage.getItem(SAVE_SLOTS_KEY)||"{}")||{};}catch(e){saveSlots={};}
+ // Переносим старое одиночное сохранение в первый слот, не удаляя его.
+ if(!Object.keys(saveSlots).length){
+  const legacy=localStorage.getItem(SAVE_KEY);
+  if(legacy){saveSlots.slot1={name:"Сохранение 1",data:JSON.parse(legacy),updated:new Date().toISOString()};persistSaveSlots();}
+ }
+ activeSaveSlot=localStorage.getItem(ACTIVE_SLOT_KEY)||Object.keys(saveSlots)[0]||"";
+ if(activeSaveSlot&&!saveSlots[activeSaveSlot])activeSaveSlot=Object.keys(saveSlots)[0]||"";
+ if(activeSaveSlot)localStorage.setItem(ACTIVE_SLOT_KEY,activeSaveSlot);
+}
+function refreshSaveSlotSelect(){
+ const select=document.getElementById("saveSlotSelect");if(!select)return;
+ select.innerHTML="";
+ const ids=Object.keys(saveSlots);
+ if(!ids.length){const o=document.createElement("option");o.value="";o.textContent="Нет сохранений";select.appendChild(o);}
+ ids.forEach(id=>{const o=document.createElement("option");o.value=id;o.textContent=saveSlots[id].name||"Сохранение";select.appendChild(o);});
+ select.value=activeSaveSlot;
+}
+function setActiveSaveSlot(id){if(!saveSlots[id])return false;activeSaveSlot=id;localStorage.setItem(ACTIVE_SLOT_KEY,id);refreshSaveSlotSelect();return true;}
+function saveGame(showMessage=true){
+ try{
+  if(!activeSaveSlot||!saveSlots[activeSaveSlot]){
+   const id="slot_"+Date.now();saveSlots[id]={name:"Сохранение 1",data:null,updated:null};activeSaveSlot=id;
+  }
+  saveSlots[activeSaveSlot].data=makeSaveData();
+  saveSlots[activeSaveSlot].updated=new Date().toISOString();
+  persistSaveSlots();localStorage.setItem(ACTIVE_SLOT_KEY,activeSaveSlot);
+  lastSavedAt=Date.now();saveNoticeUntil=Date.now()+2200;
+  if(showMessage)showObjectMessage("Игра сохранена: "+saveSlots[activeSaveSlot].name+".");
+  return true;
+ }catch(err){console.error("SCP save failed:",err);if(showMessage)showObjectMessage("Не удалось сохранить игру. Возможно, закончилось место.");return false;}
+}
+function replaceArray(target,source){target.splice(0,target.length,...(Array.isArray(source)?source:[]));}
+function applySaveData(data,showMessage=true){
+ try{
+  if(!data||data.version!==1)throw new Error("Unsupported save version");
+  if(data.camera){camX=data.camera.camX??camX;camY=data.camera.camY??camY;zoom=data.camera.zoom??zoom;}
+  replaceArray(walls,data.walls);replaceArray(doors,data.doors);replaceArray(rooms,data.rooms);
+  replaceArray(constructions,data.constructions);replaceArray(placedItems,data.placedItems);
+  Object.assign(guard,data.guard||{});replaceArray(extraGuards,data.extraGuards);replaceArray(scientists,data.scientists);
+  replaceArray(dClass,data.dClass);replaceArray(chefs,data.chefs);Object.assign(scp049,data.scp049||{});
+  scp049.target=null;scp049.victim=null;replaceArray(zombies,data.zombies);replaceArray(zombieCorpses,data.zombieCorpses);
+  helicopter=data.helicopter||null;gbr=Array.isArray(data.gbr)?data.gbr:null;gbrVehicle=data.gbrVehicle||null;
+  gbrReturn=!!data.gbrReturn;gbrArrivalAnnounced=!!data.gbrArrivalAnnounced;
+  nextStaffId=data.nextStaffId||nextStaffId;nextGBRId=data.nextGBRId||nextGBRId;kitchenFoodTimer=data.kitchenFoodTimer||0;
+  testRuns.splice(0,testRuns.length);
+  for(const a of [guard,...extraGuards,...scientists,...dClass,...chefs,...(gbr||[])]){if(!a)continue;a.testAssignment=false;a.testSubject=false;a.testGoal=null;a.escortGuard=null;a.escortFor=null;a.foodDelivery=null;a.retryRoom=null;}
+  selectedActor=null;conversation=null;talkTarget=null;refreshTestList();lastSavedAt=Date.now();saveNoticeUntil=Date.now()+2200;
+  if(showMessage)showObjectMessage("Сохранение загружено.");return true;
+ }catch(err){console.error("SCP load failed:",err);if(showMessage)showObjectMessage("Ошибка загрузки сохранения.");return false;}
+}
+function loadGame(showMessage=true){
+ if(!activeSaveSlot||!saveSlots[activeSaveSlot]||!saveSlots[activeSaveSlot].data){if(showMessage)showObjectMessage("В выбранном слоте пока нет сохранения.");return false;}
+ return applySaveData(saveSlots[activeSaveSlot].data,showMessage);
+}
+function createNewGame(){
+ const ids=Object.keys(saveSlots);const id="slot_"+Date.now();
+ saveSlots[id]={name:"Сохранение "+(ids.length+1),data:null,updated:null};
+ try{persistSaveSlots();localStorage.setItem(ACTIVE_SLOT_KEY,id);sessionStorage.setItem("scp_skip_load_once","1");location.reload();}
+ catch(err){showObjectMessage("Не удалось создать новую игру: ошибка хранилища.");}
+}
+function addSaveControls(){
+ const panel=document.createElement("div");panel.id="saveControls";
+ panel.style.cssText="position:fixed;right:12px;bottom:12px;z-index:10000;display:flex;flex-wrap:wrap;gap:5px;align-items:center;max-width:min(520px,calc(100vw - 260px));padding:7px;background:#171a1ddd;border:1px solid #555;border-radius:6px;color:#eee;font:12px Arial";
+ const select=document.createElement("select");select.id="saveSlotSelect";select.style.cssText="max-width:150px;padding:6px;background:#30393e;color:white;border:1px solid #666;border-radius:4px";
+ select.onchange=()=>setActiveSaveSlot(select.value);
+ const makeBtn=(label,fn)=>{const b=document.createElement("button");b.textContent=label;b.style.cssText="width:auto;margin:0;padding:6px 8px;text-align:center";b.onclick=fn;return b;};
+ const status=document.createElement("span");status.id="saveStatus";status.textContent="Автосохранение";
+ const saveBtn=makeBtn("Сохранить",()=>saveGame(true));
+ const loadBtn=makeBtn("Загрузить",()=>loadGame(true));
+ const newBtn=makeBtn("Новая игра",()=>{if(confirm("Начать новую игру в отдельном слоте? Существующие сохранения останутся без изменений."))createNewGame();});
+ panel.append(select,saveBtn,loadBtn,newBtn,status);document.body.appendChild(panel);
+}
+loadSaveSlots();addSaveControls();refreshSaveSlotSelect();
+if(sessionStorage.getItem("scp_skip_load_once")==="1")sessionStorage.removeItem("scp_skip_load_once");
+else loadGame(false);
+let autosaveClock=0;
+const saveStatusNode=document.getElementById("saveStatus");
+function updateAutosave(dt){
+ autosaveClock+=dt;if(autosaveClock>=8){autosaveClock=0;saveGame(false);}
+ if(saveStatusNode)saveStatusNode.textContent=Date.now()<saveNoticeUntil?"Сохранено ✓":"Автосохранение включено";
+}
+addEventListener("pagehide",()=>saveGame(false));
+
+let previous=performance.now();
+
+function loop(now){
+ const dt=Math.min(.04,(now-previous)/1000);
+ previous=now;
+ update(dt);
+ draw();
+ requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
